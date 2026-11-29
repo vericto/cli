@@ -13,7 +13,7 @@ Earlier versions stay under the license they were released with:
 | Versions | License |
 |---|---|
 | 2.0.0 and later | [AGPL-3.0-only](LICENSE), or a commercial license from Vericto |
-| 1.10.0 to 1.13.3 | [FSL-1.1-ALv2](https://github.com/vericto/vericto-cli/blob/v1.13.3/LICENSE), unchanged; each version also under Apache-2.0 from the second anniversary of its publication |
+| 1.10.0 to 1.13.3 | [FSL-1.1-ALv2](https://github.com/vericto/cli/blob/v1.13.3/LICENSE), unchanged; each version also under Apache-2.0 from the second anniversary of its publication |
 | 1.9.1 and earlier | [Elastic License 2.0](https://www.elastic.co/licensing/elastic-license) (SPDX `Elastic-2.0`), unchanged |
 
 The licensor is Vericto S.A.S. (see [NOTICE](NOTICE)). This page is a summary

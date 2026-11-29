@@ -93,7 +93,7 @@ jobs:
 
             # Every archive the formula points at must be one of this release's
             # four macOS/Linux archives, pinned by the SHA-256 in sha256.sum.
-            urls=$(grep -c "^ *url \"https://github.com/vericto/vericto-cli/releases/download/v${version}/" "$formula" || true)
+            urls=$(grep -c "^ *url \"https://github.com/vericto/cli/releases/download/v${version}/" "$formula" || true)
             [ "$urls" -eq 4 ] || { echo "::error::${filename} has ${urls} v${version} release URLs, expected 4"; exit 1; }
             [ "$(grep -c '^ *url "' "$formula")" -eq 4 ] || { echo "::error::${filename} has URLs outside the v${version} release"; exit 1; }
             while read -r sum; do

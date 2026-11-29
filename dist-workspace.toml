@@ -72,7 +72,7 @@ cache-builds = false
 
 # Keyless build provenance (§9): each artifact gets a Sigstore-backed GitHub
 # attestation tying it to this repo, the workflow and the commit, verifiable with
-# `gh attestation verify <artifact> --repo vericto/vericto-cli`. Was off while
+# `gh attestation verify <artifact> --repo vericto/cli`. Was off while
 # the repo was a user-owned private one, where GitHub does not offer the feature;
 # the repo is public under the vericto org since 2026-08-01. SHA-256 checksums
 # (`sha256.sum` + per-artifact `.sha256`) still ship alongside.
