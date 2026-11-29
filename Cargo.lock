@@ -2194,7 +2194,7 @@ dependencies = [
 [[package]]
 name = "vericto-engine"
 version = "5.1.0"
-source = "git+https://github.com/vericto/vericto-engine?tag=v5.1.0#ec34a2714aef7d9d075dd061c28ab6b92a28baa9"
+source = "git+https://github.com/vericto/engine?tag=v5.1.0#ec34a2714aef7d9d075dd061c28ab6b92a28baa9"
 dependencies = [
  "pg_query",
  "regex",

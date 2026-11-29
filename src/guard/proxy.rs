@@ -63,10 +63,10 @@ impl LocateError {
 pub fn install_hint() -> String {
     let v = min_version();
     if cfg!(windows) {
-        format!("  download vericto-proxy-x86_64-pc-windows-msvc.zip from https://github.com/vericto/vericto-proxy/releases/tag/v{v}, check its .sha256, unpack it and put vericto-proxy.exe on PATH")
+        format!("  download vericto-proxy-x86_64-pc-windows-msvc.zip from https://github.com/vericto/proxy/releases/tag/v{v}, check its .sha256, unpack it and put vericto-proxy.exe on PATH")
     } else {
         format!(
-            "  brew install vericto/tap/vericto-proxy\n  or: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/vericto/vericto-proxy/releases/download/v{v}/vericto-proxy-installer.sh | sh"
+            "  brew install vericto/tap/vericto-proxy\n  or: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/vericto/proxy/releases/download/v{v}/vericto-proxy-installer.sh | sh"
         )
     }
 }

@@ -11,7 +11,7 @@ Report it privately, by either channel:
 
 - Email **security@vericto.com**.
 - Open a private report on GitHub:
-  [Report a vulnerability](https://github.com/vericto/vericto-cli/security/advisories/new)
+  [Report a vulnerability](https://github.com/vericto/cli/security/advisories/new)
   (Security tab → "Report a vulnerability"). Only the maintainers can see it.
 
 Include:
@@ -37,7 +37,7 @@ High-priority issues for the CLI include:
   run a binary other than the one the release published.
 
 Issues in the SQL evaluation itself belong to
-[vericto-engine](https://github.com/vericto/vericto-engine/security).
+[vericto-engine](https://github.com/vericto/engine/security).
 
 ## Verifying what you install
 

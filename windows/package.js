@@ -29,7 +29,7 @@ const { readChecksums } = require("../npm-installer/harden-package.js");
 // refuses any other, so an upgrade cannot ship a stale installer unnoticed.
 const UPSTREAM_CARGO_DIST_VERSION = "0.32.0";
 
-const REPO = "vericto/vericto-cli";
+const REPO = "vericto/cli";
 const TEMPLATE = path.join(__dirname, "installer.ps1");
 const DIST_CONFIG = path.join(__dirname, "..", "dist-workspace.toml");
 
