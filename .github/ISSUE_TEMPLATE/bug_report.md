@@ -7,7 +7,7 @@ labels: bug
 
 <!--
 Security vulnerabilities: do not open an issue. Report them privately, see
-https://github.com/vericto/vericto-cli/security/policy
+https://github.com/vericto/cli/security/policy
 
 The CLI does not evaluate SQL itself. If a specific statement got the wrong
 verdict, you can report it here or in vericto-engine; we move issues to the right

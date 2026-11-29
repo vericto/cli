@@ -1769,7 +1769,7 @@ fn finish_check(
             eprintln!(
                 "note: vericto-cli {} is older than the minimum supported {min}. \
                  Update: `npm install -g @vericto/vericto-cli@latest` \
-                 (or see https://github.com/vericto/vericto-cli/releases).",
+                 (or see https://github.com/vericto/cli/releases).",
                 env!("CARGO_PKG_VERSION")
             );
         }

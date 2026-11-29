@@ -8,7 +8,7 @@
 # Authentication is npm Trusted Publishing (OIDC): there is no npm token. npm
 # exchanges this job's GitHub OIDC token for a short-lived publish credential.
 # The trusted publisher on npmjs.com (package @vericto/vericto-cli) must name
-# repo vericto/vericto-cli, workflow `release.yml` and environment `prod`: for
+# repo vericto/cli, workflow `release.yml` and environment `prod`: for
 # a reusable workflow npm checks the *calling* workflow's file name, not this
 # one. Needs npm >= 11.5.1 and Node >= 22.14.0. Referenced from dist-workspace.toml as
 # `publish-jobs = ["./npm-publish"]`; regenerated into release.yml by `dist

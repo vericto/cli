@@ -37,7 +37,7 @@ The installer for vericto-cli @VERSION@
 .DESCRIPTION
 
 This script detects what platform you're on and fetches an appropriate archive from
-https://github.com/vericto/vericto-cli/releases/download/v@VERSION@
+https://github.com/vericto/cli/releases/download/v@VERSION@
 then unpacks the binaries and installs them to
 
     $env:CARGO_HOME/bin (or $HOME/.cargo/bin)
@@ -67,12 +67,12 @@ if ($env:VERICTO_CLI_DOWNLOAD_URL) {
   $ArtifactDownloadUrls = @($env:INSTALLER_DOWNLOAD_URL)
 } elseif ($env:VERICTO_CLI_INSTALLER_GHE_BASE_URL) {
   $installer_base_url = $env:VERICTO_CLI_INSTALLER_GHE_BASE_URL
-  $ArtifactDownloadUrls = @("$installer_base_url/vericto/vericto-cli/releases/download/v@VERSION@")
+  $ArtifactDownloadUrls = @("$installer_base_url/vericto/cli/releases/download/v@VERSION@")
 } elseif ($env:VERICTO_CLI_INSTALLER_GITHUB_BASE_URL) {
   $installer_base_url = $env:VERICTO_CLI_INSTALLER_GITHUB_BASE_URL
-  $ArtifactDownloadUrls = @("$installer_base_url/vericto/vericto-cli/releases/download/v@VERSION@")
+  $ArtifactDownloadUrls = @("$installer_base_url/vericto/cli/releases/download/v@VERSION@")
 } else {
-  $ArtifactDownloadUrls = @("https://github.com/vericto/vericto-cli/releases/download/v@VERSION@")
+  $ArtifactDownloadUrls = @("https://github.com/vericto/cli/releases/download/v@VERSION@")
 }
 
 $auth_token = $env:VERICTO_CLI_GITHUB_TOKEN

@@ -1,6 +1,6 @@
 # Custom cargo-dist global-artifacts job: the PowerShell installer.
 #
-# `irm https://github.com/vericto/vericto-cli/releases/latest/download/vericto-cli-installer.ps1 | iex`
+# `irm https://github.com/vericto/cli/releases/latest/download/vericto-cli-installer.ps1 | iex`
 # installs the Windows binary. cargo-dist 0.32 can generate that installer
 # (`installers = ["powershell"]`), but its PowerShell installer verifies
 # nothing it downloads, while its shell installer checks a SHA-256 per

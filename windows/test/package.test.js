@@ -75,11 +75,11 @@ test("the Scoop manifest pins both architectures and updates from the release", 
   assert.equal(m.bin, "vericto.exe");
   assert.equal(m.license.identifier, "AGPL-3.0-only");
   assert.deepEqual(m.architecture["64bit"], {
-    url: `https://github.com/vericto/vericto-cli/releases/download/v1.11.0/${X64}`,
+    url: `https://github.com/vericto/cli/releases/download/v1.11.0/${X64}`,
     hash: "a".repeat(64),
   });
   assert.equal(m.architecture.arm64.hash, "b".repeat(64));
-  assert.equal(m.autoupdate.architecture["64bit"].url, `https://github.com/vericto/vericto-cli/releases/download/v$version/${X64}`);
+  assert.equal(m.autoupdate.architecture["64bit"].url, `https://github.com/vericto/cli/releases/download/v$version/${X64}`);
   assert.deepEqual(m.autoupdate.architecture.arm64.hash, { url: "$url.sha256" });
   assert.throws(() => scoopManifest("1.11.0", new Map()), /no published SHA-256/);
 });

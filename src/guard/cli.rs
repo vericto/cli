@@ -730,7 +730,7 @@ fn run_status(a: StatusArgs) -> ExitCode {
             s.path.display()
         );
     }
-    println!("  (Claude Code can also use the plugin: /plugin marketplace add vericto/vericto-cli, then /plugin install vericto-guard@vericto)");
+    println!("  (Claude Code can also use the plugin: /plugin marketplace add vericto/cli, then /plugin install vericto-guard@vericto)");
     if rows
         .iter()
         .any(|(ag, _, s, _)| *ag == Agent::Codex && !s.commands.is_empty())

@@ -33,7 +33,7 @@ here:
 Contributions that belong elsewhere:
 
 - A statement that got the wrong verdict, a new rule, SQL parsing →
-  [vericto-engine](https://github.com/vericto/vericto-engine).
+  [vericto-engine](https://github.com/vericto/engine).
 - The GitHub Action (`uses: vericto/check-sql@v1`) →
   [check-sql](https://github.com/vericto/check-sql).
 - The Homebrew formula is generated and published from this repository; do not
@@ -177,7 +177,7 @@ Releases are cut by the maintainers:
    `@vericto/vericto-cli` and `homebrew-publish.yml` pushes the formula to
    [vericto/homebrew-tap](https://github.com/vericto/homebrew-tap); both wait
    for approval of the `prod` environment. `docker.yml` publishes
-   `ghcr.io/vericto/vericto-cli` from the same tag.
+   `ghcr.io/vericto/cli` from the same tag.
 
 Release tags (`v*.*.*`) are protected: once pushed, they cannot be moved or
 deleted.
