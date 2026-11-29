@@ -6,6 +6,48 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-11-28
+
+**The Windows zip now unpacks, and the move to the `vericto` organization.** This
+repository is now `github.com/vericto/cli`, so release images publish to
+`ghcr.io/vericto/cli` and the release URLs changed. Patch release: no change to
+what `vericto check` reports.
+
+### Fixed
+
+- The Windows install no longer leaves no binary behind while reporting success.
+  `npm-installer/binary-install.js` spawned `powershell.exe` with the inherited
+  `PSModulePath`, so Windows PowerShell 5.1 loaded PowerShell 7's
+  `Microsoft.PowerShell.Archive` and called a three-argument
+  `ZipFileExtensions::ExtractToDirectory` overload that .NET Framework does not
+  have. The call failed and the installer still exited 0. It now clears
+  `PSModulePath` for that spawn and checks the binary exists after extraction.
+  `windows/installer.ps1` had the same exposure on the `irm ... | iex` path and
+  now calls `System.IO.Compression.ZipFile` directly.
+- The CLA check no longer fails on maintainer commits. Its exempt list matches
+  logins exactly and does not follow a rename, so it now lists `vericto-admin`
+  alongside `vericto`.
+
+### Changed
+
+- `repository` in `Cargo.toml` is `https://github.com/vericto/cli`. The Homebrew
+  formula and the installers that cargo-dist generates take their download URLs
+  from it, and the formula check in `homebrew-publish.yml` matches the same name.
+  Images for this release and later are at `ghcr.io/vericto/cli`; 2.4.0 and
+  earlier stay at `ghcr.io/vericto/vericto-cli`, with the same digests. The npm
+  package name, `@vericto/vericto-cli`, is unchanged.
+- Repository links in `README.md`, `docs/guard.md`, `LICENSING.md` and the Claude
+  Code plugin manifests point at the current name instead of relying on GitHub's
+  rename redirect. `/plugin marketplace add vericto/cli` is the marketplace command.
+
+### Documentation
+
+- `README.md` explains why `gh attestation verify --repo` cannot find the
+  attestations of 2.4.0 and earlier, and gives the command that does verify them.
+  GitHub indexes an attestation under the account that signed it; those were signed
+  by the personal account then named `vericto`, since renamed `vericto-admin`. The
+  signatures are unaffected, and the procedure is verified against 2.4.0.
+
 ## [2.4.0] - 2026-11-16
 
 Adds **`vericto guard`** for Claude Code, Cursor and Codex, with its **hard mode**

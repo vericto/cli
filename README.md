@@ -8,7 +8,7 @@ Vericto backend (`POST /api/v1/ci/check-key`, API-key auth) and mirrors the verd
 as a process exit code. With `--offline` it evaluates locally instead, with the
 embedded engine and the standard rules only (see [Offline mode](#offline-mode)). Available on **every plan**
 — checks are metered by a monthly CLI allowance (free tier included; team/
-enterprise unmetered). See [DESIGN.md](https://github.com/vericto/vericto-cli/blob/main/DESIGN.md) for the full design.
+enterprise unmetered). See [DESIGN.md](https://github.com/vericto/cli/blob/main/DESIGN.md) for the full design.
 
 ## Install
 
@@ -32,15 +32,15 @@ npm install -g @vericto/vericto-cli      # or, zero-install: npx @vericto/verict
 
 ```bash
 # Shell installer (Linux/macOS)
-curl -fsSL https://github.com/vericto/vericto-cli/releases/latest/download/vericto-cli-installer.sh | sh
+curl -fsSL https://github.com/vericto/cli/releases/latest/download/vericto-cli-installer.sh | sh
 # (Windows: see "Windows" below)
 
 # Docker (CI runners that prefer an image step). The image sets CI=true, so a
 # missing key is exit 3 there, never an automatic offline run.
-docker run --rm -e VERICTO_API_KEY ghcr.io/vericto/vericto-cli:latest check migrations/*.sql
+docker run --rm -e VERICTO_API_KEY ghcr.io/vericto/cli:latest check migrations/*.sql
 
 # Or download a prebuilt binary directly:
-#   https://github.com/vericto/vericto-cli/releases
+#   https://github.com/vericto/cli/releases
 ```
 
 ```bash
@@ -81,7 +81,7 @@ mode included. Any of these, in PowerShell (Windows PowerShell 5.1 or PowerShell
 ```powershell
 # PowerShell installer: puts vericto.exe in %USERPROFILE%\.cargo\bin and adds it
 # to PATH. It checks the archive's SHA-256 before unpacking anything.
-powershell -ExecutionPolicy Bypass -c "irm https://github.com/vericto/vericto-cli/releases/latest/download/vericto-cli-installer.ps1 | iex"
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/vericto/cli/releases/latest/download/vericto-cli-installer.ps1 | iex"
 
 # winget
 winget install Vericto.VerictoCLI
@@ -104,8 +104,8 @@ A manual install, with the checksum check (use
 `vericto-cli-aarch64-pc-windows-msvc.zip` on ARM64):
 
 ```powershell
-$v = "2.4.0"; $zip = "vericto-cli-x86_64-pc-windows-msvc.zip"
-$base = "https://github.com/vericto/vericto-cli/releases/download/v$v"
+$v = "2.4.1"; $zip = "vericto-cli-x86_64-pc-windows-msvc.zip"
+$base = "https://github.com/vericto/cli/releases/download/v$v"
 Invoke-WebRequest "$base/$zip" -OutFile $zip
 Invoke-WebRequest "$base/$zip.sha256" -OutFile "$zip.sha256"
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne (Get-Content "$zip.sha256").Split(" ")[0]) { throw "SHA-256 mismatch" }
@@ -117,7 +117,7 @@ Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\vericto"
 > unpacked from a zip downloaded **with a browser** carries the "downloaded from
 > the internet" mark, and Windows may stop it with "Windows protected your PC".
 > Check the SHA-256 (above) or the build attestation
-> (`gh attestation verify <zip> --repo vericto/vericto-cli`), then
+> (`gh attestation verify <zip> --repo vericto/cli`), then
 > `Unblock-File vericto.exe`. The PowerShell installer and npm download with
 > PowerShell or Node, which do not add that mark.
 
@@ -145,18 +145,37 @@ is intact; the attestation shows who built it and from what source:
 ```bash
 # Requires the GitHub CLI (gh 2.49+). Download the artifact first:
 # `gh attestation verify` checks a local file, not a URL.
-gh release download v1.6.0 --repo vericto/vericto-cli -p 'vericto-cli-x86_64-unknown-linux-musl.tar.xz'
-gh attestation verify vericto-cli-x86_64-unknown-linux-musl.tar.xz --repo vericto/vericto-cli
+gh release download v2.4.1 --repo vericto/cli -p 'vericto-cli-x86_64-unknown-linux-musl.tar.xz'
+gh attestation verify vericto-cli-x86_64-unknown-linux-musl.tar.xz --repo vericto/cli
 
 # The Docker image carries the same, stored in GHCR (no download needed)
-gh attestation verify oci://ghcr.io/vericto/vericto-cli:1.6.0 --repo vericto/vericto-cli
+gh attestation verify oci://ghcr.io/vericto/cli:2.4.1 --repo vericto/cli
 ```
+
+**Up to and including 2.4.0, verify offline instead.** Those attestations were
+signed while this repository belonged to a personal account named `vericto`, since
+renamed `vericto-admin`. GitHub indexes an attestation under the account that signed
+it, so `--repo` and `--owner` no longer find them; the signatures themselves are
+unaffected. Fetch the bundle from that account and verify it against the repository
+path the signing certificate records, which is the one from before the move:
+
+```bash
+digest=sha256:...   # for an image, from `docker buildx imagetools inspect`
+gh api "users/vericto-admin/attestations/$digest" --jq '.attestations[].bundle' > bundle.jsonl
+gh attestation verify "oci://ghcr.io/vericto/vericto-cli@$digest" \
+  --bundle bundle.jsonl --repo vericto/vericto-cli
+```
+
+For a release archive, pass its file path in place of the `oci://` reference and its
+own SHA-256 as `$digest`. Images for 2.4.0 and earlier stay at
+`ghcr.io/vericto/vericto-cli`; this release and later are at `ghcr.io/vericto/cli`,
+with the same digests.
 
 Homebrew checks the SHA-256 pinned in the formula before it installs
 anything. To check the attestation of the archive it downloaded:
 
 ```bash
-gh attestation verify "$(brew --cache vericto/tap/vericto)" --repo vericto/vericto-cli
+gh attestation verify "$(brew --cache vericto/tap/vericto)" --repo vericto/cli
 ```
 
 The npm package checks the binary it downloads on install: from the next
@@ -217,7 +236,7 @@ and a fix so it can correct itself. It is offline and needs no account.
 
 ```sh
 # Claude Code (inside Claude Code):
-/plugin marketplace add vericto/vericto-cli
+/plugin marketplace add vericto/cli
 /plugin install vericto-guard@vericto
 
 # Cursor / Codex / Claude Code without the plugin (in a terminal):
@@ -665,8 +684,8 @@ hook repository. Add it to `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
-  - repo: https://github.com/vericto/vericto-cli
-    rev: v2.4.0 # the vericto-cli release; update it (or run `pre-commit autoupdate`)
+  - repo: https://github.com/vericto/cli
+    rev: v2.4.1 # the vericto-cli release; update it (or run `pre-commit autoupdate`)
     hooks:
       - id: vericto-check
         # args: [--dialect, mysql]   # postgres (default), mysql, oracle, mssql, snowflake, sqlite

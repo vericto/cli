@@ -57,12 +57,12 @@ Then pick your agent.
 **Claude Code: plugin (recommended)**. Run these inside Claude Code:
 
 ```
-/plugin marketplace add vericto/vericto-cli
+/plugin marketplace add vericto/cli
 /plugin install vericto-guard@vericto
 ```
 
 On Claude Code 2.1.275 or later, one line does both:
-`/plugin install vericto-guard --marketplace vericto/vericto-cli`.
+`/plugin install vericto-guard --marketplace vericto/cli`.
 
 The plugin's `PreToolUse` hook (matcher `Bash|mcp__.*`) runs
 `vericto guard hook --agent claude`. If the CLI is missing, or older than 2.4.0,
