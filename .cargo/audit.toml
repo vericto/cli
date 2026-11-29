@@ -1,0 +1,12 @@
+# cargo-audit's own config. cargo-deny does not read it and cargo-audit does not
+# read deny.toml, so an advisory that has to be excepted has to be listed in both
+# (ci.yml runs `cargo deny --locked check` and `cargo audit --deny warnings`).
+# Keep this list and deny.toml's `[advisories] ignore` in step.
+
+[advisories]
+ignore = [
+  # curve25519-dalek's AVX-512 backend, reached through ed25519-dalek 2. The backend
+  # needs a nightly compiler, which these builds do not use. See the full reason and
+  # the review date in deny.toml.
+  "RUSTSEC-2026-0620",
+]
