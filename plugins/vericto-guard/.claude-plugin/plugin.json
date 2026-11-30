@@ -1,7 +1,7 @@
 {
   "name": "vericto-guard",
   "displayName": "Vericto Guard",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "description": "Database guardrails for Claude Code: checks every SQL statement and destructive database command (psql, mysql, sqlite3, Prisma, Drizzle, Rails, Django, Alembic, Laravel, Supabase CLI, database MCP tools) before it runs, and blocks the destructive ones. Offline; needs the vericto CLI.",
   "author": {
     "name": "Vericto",
