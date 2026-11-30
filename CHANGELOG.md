@@ -6,6 +6,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-11-30
+
+**A security fix in receipt verification, and the Scoop and winget manifests now
+carry the right repository.** Patch release: nothing changes about what
+`vericto check` reports.
+
+### Fixed
+
+- **RUSTSEC-2026-0620.** `ed25519-dalek` moves from 2 to 3, the first major built on
+  `curve25519-dalek` 5; only 5.1.0 and later patch the AVX-512 backend bug, where a
+  scalar multiplication on an attacker-chosen point can return a wrong result. The CLI
+  only verifies receipts and never signs, so the advisory's worst case here was a valid
+  signature read as invalid rather than an invalid one accepted. The verify-only API is
+  unchanged, and the exceptions that stood in for the fix are gone from `deny.toml` and
+  `.cargo/audit.toml`, which no longer exists.
+  Until 4.1.3 the vulnerable backend needed a nightly compiler, so building on stable
+  was protection. From `curve25519-dalek` 5.0.0 it can also be selected on stable, so
+  the version floor is what keeps this closed — do not relax the dependency back to 2.
+- **The Scoop and winget manifests named the old repository.** `windows/package.js`'s
+  `REPO` constant is a second source of truth next to `Cargo.toml`, which cargo-dist
+  uses for the Homebrew formula, so 2.4.1 published two different names for the same
+  release. The manifests, their `autoupdate` and `checkver` blocks, and the winget
+  submission now all read `vericto/cli`.
+- The CI config `vericto init` generates no longer pins
+  `ghcr.io/vericto/vericto-cli:latest`. GHCR does not redirect and that path receives
+  no new images, so the tag it wrote was frozen at 2.4.0.
+
 ## [2.4.1] - 2026-11-28
 
 **The Windows zip now unpacks, and the move to the `vericto` organization.** This
