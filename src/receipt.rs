@@ -244,4 +244,58 @@ mod tests {
             Err(VerifyError::UnsupportedScheme(_))
         ));
     }
+
+    /// A signature that isn't 64 bytes must be refused while parsing, not fed to
+    /// the verifier. `Signature::from_slice` is length-checked only, so this is
+    /// the boundary that rejects a truncated or padded signature.
+    #[test]
+    fn verify_rejects_a_wrong_length_signature() {
+        for len in [0usize, 1, 63, 65, 128] {
+            let (mut receipt, pem) = signed_receipt();
+            receipt.signature = base64::engine::general_purpose::STANDARD.encode(vec![0u8; len]);
+            match verify_with_key(&receipt, &pem) {
+                Err(VerifyError::BadSignature(_)) => {}
+                other => panic!("expected BadSignature for a {len}-byte signature, got {other:?}"),
+            }
+        }
+    }
+
+    /// The `s` scalar must be fully reduced mod l. A signature carrying a
+    /// non-canonical `s` (here all-ones, which is greater than l and also has the
+    /// high bits set) must be refused, not treated as a near-miss. This pins the
+    /// malleability check: ed25519-dalek enforces it only while
+    /// `legacy_compatibility` is off, so this test is what catches that feature
+    /// being switched on by a future dependency bump.
+    #[test]
+    fn verify_rejects_a_non_canonical_signature_scalar() {
+        let (mut receipt, pem) = signed_receipt();
+        let mut raw = base64::engine::general_purpose::STANDARD
+            .decode(receipt.signature.as_bytes())
+            .unwrap();
+        // Leave R (bytes 0..32) intact and make s (bytes 32..64) non-canonical.
+        raw[32..64].fill(0xff);
+        receipt.signature = base64::engine::general_purpose::STANDARD.encode(&raw);
+        match verify_with_key(&receipt, &pem) {
+            Err(VerifyError::SignatureInvalid) => {}
+            other => panic!("expected SignatureInvalid, got {other:?}"),
+        }
+    }
+
+    /// A public key that isn't parseable PEM must surface as `BadPublicKey`
+    /// rather than as a verification failure, so the operator is told the key is
+    /// wrong instead of the receipt being blamed.
+    #[test]
+    fn verify_rejects_a_malformed_public_key() {
+        let (receipt, _pem) = signed_receipt();
+        for bad in [
+            "",
+            "not pem at all",
+            "-----BEGIN PUBLIC KEY-----\nnot base64!\n-----END PUBLIC KEY-----\n",
+        ] {
+            match verify_with_key(&receipt, bad) {
+                Err(VerifyError::BadPublicKey(_)) => {}
+                other => panic!("expected BadPublicKey for {bad:?}, got {other:?}"),
+            }
+        }
+    }
 }

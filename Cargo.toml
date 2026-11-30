@@ -32,7 +32,16 @@ toml = "0.8"
 dirs = "5"
 # Offline Ed25519 verification of signed run receipts (§7.1). `pem` reads the
 # published PEM public key; no private-key / signing capability is used.
-ed25519-dalek = { version = "2", features = ["pem"] }
+# Must stay on 3: it is the first major version to depend on curve25519-dalek 5,
+# and only curve25519-dalek >= 5.1.0 fixes RUSTSEC-2026-0620 (a wrong scalar
+# multiplication result in the AVX-512 backend). Do not relax this to 2 — that
+# pins curve25519-dalek ^4.1, which is affected with no patched 4.x. Note the
+# floor is what protects us now: on 4.1.3 the AVX-512 backend needed nightly, but
+# from 5.0.0 it can also be selected on stable (rustc >= 1.89 with
+# `-C target-cpu=native` on an AVX-512 host), so the Cargo.lock pin on 5.1.0
+# matters more than the toolchain. `legacy_compatibility` stays off, so a
+# signature's `s` is still rejected unless fully reduced mod l.
+ed25519-dalek = { version = "3", features = ["pem"] }
 # SHA-256 digest the Ed25519 signature is computed over (scheme ed25519-sha256).
 sha2 = "0.10"
 # Decodes the base64 signature carried in the receipt.
