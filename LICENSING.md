@@ -50,7 +50,7 @@ image carry them, with their license texts, in `THIRD_PARTY_LICENSES`
 The tools that check SQL from your code are separate and open source under the
 Apache License 2.0: the [Python SDK](https://github.com/vericto/python-sdk),
 the [Node.js SDK](https://github.com/vericto/vericto-node) and the
-[GitHub Action](https://github.com/vericto/check-sql), which downloads this
+[GitHub Action](https://github.com/vericto/sql-check), which downloads this
 CLI.
 
 ## FAQ

@@ -34,8 +34,8 @@ Contributions that belong elsewhere:
 
 - A statement that got the wrong verdict, a new rule, SQL parsing →
   [vericto-engine](https://github.com/vericto/engine).
-- The GitHub Action (`uses: vericto/check-sql@v1`) →
-  [check-sql](https://github.com/vericto/check-sql).
+- The GitHub Action (`uses: vericto/sql-check@v1`) →
+  [check-sql](https://github.com/vericto/sql-check).
 - The Homebrew formula is generated and published from this repository; do not
   edit it in [homebrew-tap](https://github.com/vericto/homebrew-tap).
 
