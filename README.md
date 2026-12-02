@@ -83,7 +83,7 @@ mode included. Any of these, in PowerShell (Windows PowerShell 5.1 or PowerShell
 # to PATH. It checks the archive's SHA-256 before unpacking anything.
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/vericto/cli/releases/latest/download/vericto-cli-installer.ps1 | iex"
 
-# winget
+# winget, once the submission below is approved
 winget install Vericto.VerictoCLI
 
 # Scoop, from Vericto's bucket
@@ -95,10 +95,18 @@ npm install -g @vericto/vericto-cli
 ```
 
 `-ExecutionPolicy Bypass` applies to that one command only; Windows' default
-policy (`Restricted`) refuses to run the installer otherwise. winget and Scoop
-are updated by the release pipeline and pin the archive's SHA-256 too; if
-either cannot find the package yet (both are new in 1.11.0), use the installer
-or npm.
+policy (`Restricted`) refuses to run the installer otherwise. Scoop is updated
+by the release pipeline and pins the archive's SHA-256 too.
+
+**winget cannot find this package yet.** Adding an identifier that
+`microsoft/winget-pkgs` has never seen requires a moderator there to approve
+the submission, and ours
+([PR #470116](https://github.com/microsoft/winget-pkgs/pull/470116), for 2.0.0)
+has passed validation but is still waiting for that review. Until it merges,
+`winget install Vericto.VerictoCLI` reports no matching package — use the
+PowerShell installer, Scoop or npm. Later versions are held back deliberately:
+a second pull request would only queue behind the first, so the release
+pipeline's winget job stays paused until this one lands.
 
 A manual install, with the checksum check (use
 `vericto-cli-aarch64-pc-windows-msvc.zip` on ARM64):

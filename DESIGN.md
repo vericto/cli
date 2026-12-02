@@ -820,8 +820,9 @@ pinned by their SHA-256:
   whose maintainers review every new manifest against notability criteria and
   update it on their own schedule; the manifest carries `checkver` and
   `autoupdate`, so it can be proposed to `extras` later unchanged.
-- **winget (job ✅, first submission 🔜 owner):** `winget install
-  Vericto.VerictoCLI`. The custom publish job `./winget-publish` writes the
+- **winget (job ✅, submitted, awaiting a moderator):** `winget install
+  Vericto.VerictoCLI` does not resolve yet; see step 3 of the owner checklist
+  below. The custom publish job `./winget-publish` writes the
   three manifests (zip with a portable `vericto.exe`, x64 and ARM64) and opens
   the pull request on `microsoft/winget-pkgs` with `wingetcreate` (pinned by
   version and SHA-256) and `WINGET_TOKEN` from `prod`.
@@ -849,16 +850,22 @@ not set**, so a release never waits on a channel that is not set up.
    `SCOOP_BUCKET_TOKEN`. The next release fills it; to fill it for an already
    released version, run `node windows/package.js scoop <dir with the
    release's sha256.sum> <version> bucket/vericto.json` and commit it.
-3. winget: make the first submission by hand, so the identifier
-   `Vericto.VerictoCLI` and the moderators' first review happen under the
-   owner's eye: download the release's `sha256.sum`, run `node
-   windows/package.js winget <that dir> <version> manifests`, then
-   `wingetcreate submit --token <PAT> manifests` (or open the PR on
-   `microsoft/winget-pkgs` with those three files). Once it is merged, put a
-   **classic** PAT with the `public_repo` scope, of the account that should
-   own the fork, in `prod` as `WINGET_TOKEN` (wingetcreate forks
-   `winget-pkgs` and opens cross-repo PRs, which fine-grained tokens cannot).
-   From then on every release opens its own PR.
+3. winget: submitted, waiting on moderation. `WINGET_TOKEN` is set in `prod`
+   (a **classic** PAT with the `public_repo` scope, of the account that owns
+   the fork — wingetcreate forks `winget-pkgs` and opens cross-repo PRs,
+   which fine-grained tokens cannot). The submission for 2.0.0,
+   [winget-pkgs#470116](https://github.com/microsoft/winget-pkgs/pull/470116),
+   has passed validation and needs a moderator to approve it, because it adds
+   an identifier the repository has never carried. The repository variable
+   `WINGET_PUBLISH=false` pauses the job meanwhile: a release's PR would only
+   queue behind that one, and closing and reopening costs the place in the
+   queue (1.11.0 through 1.13.3 were each closed in favour of the next, which
+   is why none of them was ever reviewed). **When #470116 merges, delete
+   `WINGET_PUBLISH`** — the next release then submits 2.4.2 or later as an
+   ordinary new-version PR, which passes automated validation without a
+   moderator. Do not retarget #470116 at a newer version: that restarts both
+   the pipeline and the wait, and once any version is in, the rest flow on
+   their own.
 
 **Code signing (not implemented; needs a certificate).** Unsigned binaries meet
 SmartScreen ("Windows protected your PC") when a browser downloaded them; the
@@ -1059,8 +1066,8 @@ turns the build red on day one — the fastest way to get uninstalled. So:
   default for `vericto login`) and fail-closed verification of a manually
   provided `--api-key` (§6.0.1) — an unverified credential is never persisted
   either way.
-- **Still 🔜:** the Scoop bucket repo and the first winget submission (owner
-  steps, §9 "Windows channels"); Windows code signing; npm registry publish (`NPM_TOKEN`);
+- **Still 🔜:** winget's first merge, which a moderator has to approve (owner
+  step 3, §9 "Windows channels"); Windows code signing; npm registry publish (`NPM_TOKEN`);
   keyless attestations (repo must be public/org); watch/dev ergonomics. Backend
   now exposes API-key-gated CI run history (`GET /api/v1/ci/reports[/:id]`) —
   a future `vericto reports list`/`show` CLI command could consume it, but
