@@ -6,6 +6,51 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+**A pull request can no longer sit forever on a CLA check that never reported,
+and the README stops being the only place to read.** No change to the binary:
+CI, docs and the changelog only.
+
+### CI
+- **`recheck` could not clear a CLA check that never started.** On 2026-12-04
+  GitHub began blocking `pull_request_target` by default in public repositories.
+  The CLA run ended in `startup_failure` — no jobs, no logs, no reason exposed
+  by the API — and a required check that never reports leaves a pull request
+  waiting rather than failing it, so every public repository sat blocked. The
+  `recheck` path was supposed to be the way out, but it only re-ran runs whose
+  conclusion was `failure`; `startup_failure` is a different conclusion, so it
+  re-ran nothing and then reported success while publishing no state at all.
+  `recheck` now publishes the verdict itself with `createCommitStatus`
+  (`statuses: write`), whatever stopped the other trigger, and the re-run it
+  attempts covers `cancelled` and `timed_out` too and is allowed to fail.
+- **Nothing noticed that a workflow had stopped starting.** A
+  `startup_failure` is invisible from inside Actions: the symptom cost three
+  days of looking in the wrong places. `startup-failure-guard.yml` now runs
+  daily on `actions: read`, fails when any run in the repository failed to start
+  in the last 25 hours, and names the organisation's Actions event policy as the
+  first place to look.
+
+### Documentation
+- **The README had grown to 1,100 lines, so the reference material buried the
+  tour.** Install detail, the rules and business-policy commands and offline
+  mode are now reference pages under `docs/` — `install.md`, `offline.md`,
+  `rules-and-policies.md` — each summarised in the README with a link, which is
+  how `guard` and `serve` already read. The README is 740 lines and `docs/`
+  has an index, `docs/README.md`.
+- **`SECURITY.md` pointed at a README heading that had moved**, and
+  `docs/serve-protocol.md` still called CLI 2.1.0 unreleased five releases after
+  it shipped. The offline/online table credited the embedded engine to 2.3.0
+  rather than the current release. Every relative link and `#anchor` in
+  `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/*.md` now resolves.
+
+### Tests
+
+- `the_release_version_is_pinned_consistently` asserted that the manual Windows
+  download snippet lived in `README.md`. That snippet moved to
+  `docs/install.md`, so the check follows it there and also pins the
+  `gh release download` line; the pre-commit `rev:` check stays on the README.
+  The invariant is unchanged: a release cannot ship with a version string a
+  reader would copy that disagrees with `Cargo.toml`.
+
 ## [2.4.2] - 2026-11-30
 
 **A security fix in receipt verification, and the Scoop and winget manifests now

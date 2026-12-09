@@ -42,7 +42,7 @@ Issues in the SQL evaluation itself belong to
 ## Verifying what you install
 
 Release artifacts ship SHA-256 checksums and build provenance attestations;
-see [Verifying a download](README.md#verifying-a-download).
+see [Verifying a download](docs/install.md#verifying-a-download).
 
 ## Disclosure process
 

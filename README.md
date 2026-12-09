@@ -1,21 +1,24 @@
 # vericto-cli
 
-> Validate SQL against your Vericto workspace's security rules **before** it runs —
-> in pre-commit hooks and CI/CD pipelines.
+> Stops the migration that drops a table, and the `DELETE` with no `WHERE`, in
+> your pre-commit hook and your CI pipeline — before the SQL is merged, let alone
+> run against a database.
 
 The installed command is `vericto`. By default it is a **thin client**: it sends SQL to the
 Vericto backend (`POST /api/v1/ci/check-key`, API-key auth) and mirrors the verdict
 as a process exit code. With `--offline` it evaluates locally instead, with the
 embedded engine and the standard rules only (see [Offline mode](#offline-mode)). Available on **every plan**
 — checks are metered by a monthly CLI allowance (free tier included; team/
-enterprise unmetered). See [DESIGN.md](https://github.com/vericto/cli/blob/main/DESIGN.md) for the full design.
+enterprise unmetered). See [DESIGN.md](DESIGN.md) for the full design and
+[docs/](docs/README.md) for the reference pages.
 
 ## Install
 
 Releases are built with [`cargo-dist`](https://opensource.axo.dev/cargo-dist/):
 cross-compiled binaries for Linux (x86_64/aarch64, static musl), macOS
 (x86_64/aarch64), and Windows (x86_64/aarch64) are published to GitHub Releases on every
-version tag, each with SHA-256 checksums (see _Verifying a download_ below).
+version tag, each with SHA-256 checksums (see
+[Verifying a download](docs/install.md#verifying-a-download)).
 Every other channel serves those same binaries.
 
 ```bash
@@ -33,7 +36,7 @@ npm install -g @vericto/vericto-cli      # or, zero-install: npx @vericto/verict
 ```bash
 # Shell installer (Linux/macOS)
 curl -fsSL https://github.com/vericto/cli/releases/latest/download/vericto-cli-installer.sh | sh
-# (Windows: see "Windows" below)
+# (Windows: see docs/install.md)
 
 # Docker (CI runners that prefer an image step). The image sets CI=true, so a
 # missing key is exit 3 there, never an automatic offline run.
@@ -48,150 +51,23 @@ docker run --rm -e VERICTO_API_KEY ghcr.io/vericto/cli:latest check migrations/*
 cargo install --path .
 ```
 
-> **Homebrew:** the formula lives in the
-> [`vericto/homebrew-tap`](https://github.com/vericto/homebrew-tap) tap and is
-> published by the release pipeline on every version tag, starting with
-> 1.8.1. It installs the same prebuilt binaries as every
-> other channel (on Linux, the static musl ones), each pinned by its SHA-256;
-> Homebrew refuses a download that does not match. `brew install
-> vericto/tap/vericto` names the tap explicitly, which also tells Homebrew to
-> trust that formula. If `vericto` is already installed with
-> `npm install -g`, remove that one first (`npm uninstall -g
-> @vericto/vericto-cli`): both put a `vericto` in the same `bin` directory
-> under a Homebrew-managed Node.
+> **Per channel:** Homebrew installs the same pinned binaries from the
+> [`vericto/homebrew-tap`](https://github.com/vericto/homebrew-tap) tap; npm
+> publishes `@vericto/vericto-cli` for every platform, Windows included;
+> building from source needs a C compiler and libclang for the embedded
+> engine's `pg_query`, or
+> `cargo install --path . --no-default-features` for the thin client only.
 >
-> **npm:** the release pipeline builds **and publishes** `@vericto/vericto-cli`
-> to the registry on every version tag, for every platform, Windows included.
-
-> Building from source needs a C compiler and libclang (the embedded engine's
-> `pg_query` compiles PostgreSQL's parser and runs bindgen): Xcode Command Line
-> Tools on macOS, `clang` and `libclang-dev` on Debian/Ubuntu, and on Windows the
-> Visual Studio Build Tools (C++ workload) and LLVM (`winget install LLVM.LLVM`). The
-> `rust:*-alpine` images cannot load libclang from a build script; build in a
-> Debian container targeting musl, as the `Dockerfile` does. To build the thin
-> client only, without offline mode:
-> `cargo install --path . --no-default-features`. See
-> [CONTRIBUTING.md](CONTRIBUTING.md) for details.
-
-### Windows
-
-Windows 10/11 on x64 and on ARM64 (a native `aarch64` build since 1.11.0), offline
-mode included. Any of these, in PowerShell (Windows PowerShell 5.1 or PowerShell 7):
-
-```powershell
-# PowerShell installer: puts vericto.exe in %USERPROFILE%\.cargo\bin and adds it
-# to PATH. It checks the archive's SHA-256 before unpacking anything.
-powershell -ExecutionPolicy Bypass -c "irm https://github.com/vericto/cli/releases/latest/download/vericto-cli-installer.ps1 | iex"
-
-# winget, once the submission below is approved
-winget install Vericto.VerictoCLI
-
-# Scoop, from Vericto's bucket
-scoop bucket add vericto https://github.com/vericto/scoop-bucket
-scoop install vericto/vericto
-
-# npm (Node 18+), also zero-install: npx @vericto/vericto-cli check ...
-npm install -g @vericto/vericto-cli
-```
-
-`-ExecutionPolicy Bypass` applies to that one command only; Windows' default
-policy (`Restricted`) refuses to run the installer otherwise. Scoop is updated
-by the release pipeline and pins the archive's SHA-256 too.
-
-**winget cannot find this package yet.** Adding an identifier that
-`microsoft/winget-pkgs` has never seen requires a moderator there to approve
-the submission, and ours
-([PR #470116](https://github.com/microsoft/winget-pkgs/pull/470116), for 2.0.0)
-has passed validation but is still waiting for that review. Until it merges,
-`winget install Vericto.VerictoCLI` reports no matching package — use the
-PowerShell installer, Scoop or npm. Later versions are held back deliberately:
-a second pull request would only queue behind the first, so the release
-pipeline's winget job stays paused until this one lands.
-
-A manual install, with the checksum check (use
-`vericto-cli-aarch64-pc-windows-msvc.zip` on ARM64):
-
-```powershell
-$v = "2.4.2"; $zip = "vericto-cli-x86_64-pc-windows-msvc.zip"
-$base = "https://github.com/vericto/cli/releases/download/v$v"
-Invoke-WebRequest "$base/$zip" -OutFile $zip
-Invoke-WebRequest "$base/$zip.sha256" -OutFile "$zip.sha256"
-if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne (Get-Content "$zip.sha256").Split(" ")[0]) { throw "SHA-256 mismatch" }
-Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\vericto"
-# then add $env:LOCALAPPDATA\Programs\vericto to your PATH
-```
-
-> **SmartScreen:** the Windows binaries are not code-signed yet. A `vericto.exe`
-> unpacked from a zip downloaded **with a browser** carries the "downloaded from
-> the internet" mark, and Windows may stop it with "Windows protected your PC".
-> Check the SHA-256 (above) or the build attestation
-> (`gh attestation verify <zip> --repo vericto/cli`), then
-> `Unblock-File vericto.exe`. The PowerShell installer and npm download with
-> PowerShell or Node, which do not add that mark.
-
-On Windows, `vericto login` stores its config in
-`%APPDATA%\vericto\config.toml`, readable by your user only (see
-[Configuration](#configuration)). SQL files are read as UTF-8, with or without
-a byte-order mark, or as UTF-16 with one (what Windows PowerShell 5.1's `>`
-writes), and CRLF line endings are fine.
-
-### Verifying a download
-
-Every release ships SHA-256 checksums — `sha256.sum` (all artifacts) and a
-per-artifact `.sha256` — for an integrity check:
-
-```bash
-# Verify a downloaded artifact against the published checksum
-sha256sum -c vericto-cli-x86_64-unknown-linux-musl.tar.xz.sha256
-```
-
-Releases from v1.5.1 on also carry **keyless build attestations** (§9):
-Sigstore-backed provenance that ties each artifact to this repository, the
-release workflow and the commit it was built from. Checksums show the download
-is intact; the attestation shows who built it and from what source:
-
-```bash
-# Requires the GitHub CLI (gh 2.49+). Download the artifact first:
-# `gh attestation verify` checks a local file, not a URL.
-gh release download v2.4.2 --repo vericto/cli -p 'vericto-cli-x86_64-unknown-linux-musl.tar.xz'
-gh attestation verify vericto-cli-x86_64-unknown-linux-musl.tar.xz --repo vericto/cli
-
-# The Docker image carries the same, stored in GHCR (no download needed)
-gh attestation verify oci://ghcr.io/vericto/cli:2.4.2 --repo vericto/cli
-```
-
-**Up to and including 2.4.0, verify offline instead.** Those attestations were
-signed while this repository belonged to a personal account named `vericto`, since
-renamed `vericto-admin`. GitHub indexes an attestation under the account that signed
-it, so `--repo` and `--owner` no longer find them; the signatures themselves are
-unaffected. Fetch the bundle from that account and verify it against the repository
-path the signing certificate records, which is the one from before the move:
-
-```bash
-digest=sha256:...   # for an image, from `docker buildx imagetools inspect`
-gh api "users/vericto-admin/attestations/$digest" --jq '.attestations[].bundle' > bundle.jsonl
-gh attestation verify "oci://ghcr.io/vericto/vericto-cli@$digest" \
-  --bundle bundle.jsonl --repo vericto/vericto-cli
-```
-
-For a release archive, pass its file path in place of the `oci://` reference and its
-own SHA-256 as `$digest`. Images for 2.4.0 and earlier stay at
-`ghcr.io/vericto/vericto-cli`; this release and later are at `ghcr.io/vericto/cli`,
-with the same digests.
-
-Homebrew checks the SHA-256 pinned in the formula before it installs
-anything. To check the attestation of the archive it downloaded:
-
-```bash
-gh attestation verify "$(brew --cache vericto/tap/vericto)" --repo vericto/cli
-```
-
-The npm package checks the binary it downloads on install: from the next
-release on, `@vericto/vericto-cli` carries the published SHA-256 of every
-platform archive and refuses to install one that does not match (or that it
-has no checksum for). It is published with npm provenance, so
-`npm audit signatures` verifies that it was built by this repository's release
-workflow.
+> **On Windows** (10/11, x64 and ARM64, offline mode included) use the
+> PowerShell installer, Scoop or npm. `winget install Vericto.VerictoCLI` does
+> not work yet: the submission to `microsoft/winget-pkgs` is still waiting for a
+> moderator.
+>
+> Every release ships SHA-256 checksums and a keyless build attestation, so a
+> download can be checked against what was built.
+>
+> **[docs/install.md](docs/install.md)** has all three: the per-channel notes,
+> the Windows commands and the verification steps.
 
 
 ## Commands
@@ -346,165 +222,32 @@ finding is still reported as BLOCKED in every format, and `vericto serve`, the
 SDKs, MCP `check_sql`, the Runtime API and the proxy never read these
 comments, so SQL cannot approve itself where it is executed.
 
-## Inspecting rules (`vericto rules`)
+## Rules and business policies
 
-See what a `check` run is actually scored against, without opening the
-dashboard — useful when a CI failure only shows a rule code and you want the
-full picture (name, severity, resolved action, AST condition):
-
-```bash
-vericto rules list                 # every active + inactive rule in the workspace
-vericto rules list --active-only   # skip disabled rules
-vericto rules show VERICTO-001     # full detail, including the AST condition
-vericto rules list --format json   # machine-readable, for scripting
-```
-
-Both are read-only and use the same `ci_dryrun:execute`-scoped API key as
-`check` — no extra scope or setup needed. Neither spends the monthly CLI
-check allowance.
-
-## Simulating a rule change (`vericto rules simulate`)
-
-Before you enforce a new or tightened rule, replay up to the last 30 days of the
-workspace's recorded traffic with it and see which legitimate flows it would
-have blocked. Nothing runs against your database and nothing is blocked; the
-backend decrypts and evaluates the recorded queries and returns masked samples
-only.
-
-```yaml
-# .vericto/rules/orders.yaml
-rules:
-  - name: protect-orders-delete
-    code: CUSTOM-004          # omit for a new rule
-    severity: high
-    dialect: postgres
-    ast_condition_yaml: |
-      rule: protect-orders-delete
-      node_type: DeleteStmt
-      condition:
-        relation: "shop_order"
-standard:
-  - code: VERICTO-050
-    severity: high
-```
+`vericto rules list` and `vericto rules show` print what a `check` run is
+actually scored against, so a CI failure that shows nothing but a rule code can
+be read without opening the dashboard. `vericto rules simulate` replays a new or
+tightened rule against up to 30 days of the workspace's recorded traffic and
+reports which legitimate flows it *would* have blocked — before you enforce it,
+and without running anything against your database. `vericto rules test` runs a
+business policy's fixtures in the same backend evaluator that enforces the
+policy, and `vericto policies apply` pushes the reviewed documents to the
+workspace, typically from CI on the main branch.
 
 ```bash
+vericto rules list --active-only                  # what check is scored against
+vericto rules show VERICTO-001                    # full detail, AST condition included
 vericto rules simulate .vericto/rules/orders.yaml --days 30 --fail-on-break 0
-vericto rules simulate rules.yaml --strict           # Inconclusive fails too
-vericto rules simulate rules.yaml --format json      # the API response, for PR comments
+vericto rules test                                # every .vericto/policies/*.yaml
+vericto policies apply --dry-run                  # validate; writes nothing
 ```
 
-It needs an API key with the **`rules:simulate`** scope (create it in the
-dashboard; it is never a default), on Builder or above. Exit codes: `0` Pass or
-Warn, `1` Fail (more legitimate flows would break than `--fail-on-break`; with
-`--strict`, also Inconclusive), `2` bad file or rejected candidate, `3` key,
-scope or plan, `4` backend (also another simulation already running, or
-`--wait`, default `15m`, running out). The file may also be JSON with the same
-keys.
-
-In GitHub Actions, on the PRs that change rule files:
-
-```yaml
-- name: Simulate changed rule files against 30 days of production
-  env:
-    VERICTO_API_KEY: ${{ secrets.VERICTO_SIMULATE_KEY }}   # scope rules:simulate
-  run: |
-    for f in $(git diff --name-only origin/${{ github.base_ref }}... -- .vericto/rules/); do
-      npx -y @vericto/vericto-cli rules simulate "$f" --days 30 --fail-on-break 0
-    done
-```
-
-(`fetch-depth: 0` on checkout is needed for the diff.)
-
-## Testing business policies (`vericto rules test`)
-
-Business policies are custom rules written as policy documents, one YAML file
-each, kept in the repository and reviewed like code. Their fixtures (a SQL
-statement plus the expected outcome) run in the Vericto backend's evaluator,
-the same one that enforces the policy; nothing is evaluated on your machine.
-
-```text
-.vericto/policies/no-bulk-refunds.yaml         a policy document (its own `tests:` run too)
-.vericto/policies/tests/no-bulk-refunds.yaml   more fixtures for it (optional)
-```
-
-```bash
-vericto rules test                                     # every .vericto/policies/*.yaml|*.yml
-vericto rules test .vericto/policies/no-bulk-refunds.yaml other/policies/
-vericto rules test --dialect mysql                     # for fixtures that name no dialect
-vericto rules test --format json                       # the API response, for scripting
-```
-
-Paths are files or directories (a directory contributes its `*.yaml`/`*.yml`
-files, not its subdirectories). The fixtures of `<dir>/<name>.yaml` are read
-from `<dir>/tests/<name>.yaml` (or `.yml`) and sent with it. In a directory, a
-fixtures file with no document of the same name, or two documents with the same
-name (`a.yaml` and `a.yml`), is an error, so fixtures never silently stop
-running. Run it from the repository root; the paths in the report are relative
-to it.
-
-For each document the report shows the checker's errors and warnings (with the
-key and offset), then every fixture: `PASS`, `FAIL` with the expected and the
-actual outcome (and their reasons), or `SKIP` with the reason (a fixture that
-needs a later phase). The `--dialect` default follows `check`: the flag, then
-`default_dialect` in `.vericto.toml`, then the user config, then `postgres`.
-
-It uses the same `ci_dryrun:execute` API key as `check` and does **not** spend
-the monthly CLI check allowance (the endpoint has its own rate limit; a `429`
-is retried after its `Retry-After`). One run takes at most 50 documents, 500
-fixtures and 64 KiB per document or fixtures file; a larger run is refused
-before anything is sent (split the paths over several runs).
-
-Exit codes: `0` every fixture passed (skipped ones do not fail the run), `1` a
-fixture failed or a document is invalid, `2` bad paths, a run over the limits or
-a request the backend refused, `3` key or scope (also: business policy tests
-are not enabled for the workspace), `4` backend or network.
-
-## Applying business policies (`vericto policies apply`)
-
-Push the repository's policy documents to the workspace, typically from the CI
-job of the main branch after the PR that changed them was reviewed:
-
-```bash
-vericto policies apply --dry-run      # validate and show what would change; writes nothing
-vericto policies apply                # every .vericto/policies/*.yaml|*.yml
-vericto policies apply .vericto/policies/no-bulk-refunds.yaml --format json
-```
-
-Each document is sent with its path in the repository (relative to the root,
-`/` separators), so run it from the repository root; a file outside it is
-refused. The backend matches policies to the workspace's custom rules by name
-(the document's `rule:` key) and applies all of them or none: if any document
-is invalid, it lists the errors per document (with the checker's key and
-offset) and nothing is written. On success it prints, per policy, `created`,
-`updated` or `unchanged`, the rule code and the version. It never deletes a
-policy, even one whose file was removed; disable or delete those in the
-dashboard. Fixtures files in `tests/` are not policies and are not sent.
-
-It needs an API key with the **`policies:write`** scope (granted on the API
-keys page, never a default) whose creator is an admin or owner of the
-workspace; a critical policy or a change that loosens one (`exempt`, `mode:
-monitor`) needs the owner.
-
-Exit codes: `0` applied (or, with `--dry-run`, valid), `1` a document is
-invalid (nothing was written), `2` bad paths or a request the backend refused,
-`3` key, scope or role (also: business policies are not enabled for the
-workspace), `4` backend or network. After a `4` without `--dry-run` the CLI
-cannot know whether the write happened; the request is idempotent, so run it
-again.
-
-```yaml
-# GitHub Actions: test on every PR, apply on main
-- name: Test business policies
-  env:
-    VERICTO_API_KEY: ${{ secrets.VERICTO_API_KEY }}            # scope ci_dryrun:execute
-  run: npx -y @vericto/vericto-cli rules test
-- name: Apply business policies
-  if: github.ref == 'refs/heads/main'
-  env:
-    VERICTO_API_KEY: ${{ secrets.VERICTO_POLICIES_KEY }}       # scope policies:write
-  run: npx -y @vericto/vericto-cli policies apply
-```
+`list`, `show` and `test` use the same `ci_dryrun:execute` key as `check` and
+spend no part of the monthly check allowance. `simulate` needs the
+`rules:simulate` scope and `policies apply` the `policies:write` scope, neither
+of which is ever a default. The file layouts, every exit code and the GitHub
+Actions snippets are in
+**[docs/rules-and-policies.md](docs/rules-and-policies.md)**.
 
 ## Inspecting API keys (`vericto keys`)
 
@@ -863,129 +606,26 @@ VERICTO_OFFLINE=1 vericto check db/migrate/
 
 `--offline` (or `VERICTO_OFFLINE=1`) evaluates on your machine with the engine
 built into the binary (`vericto-engine` 5.1.0) and its **42 standard rules at
-their default severities**: Critical and High block, Medium flags, Low is
-monitored, and in a **migration file** schema changes (DROP TABLE, ALTER
-TABLE…) are flagged rather than blocked (see below). No request is made, to
-Vericto or anyone else, and the SQL never leaves the machine. `--dialect`,
-`--fail-on`, `--format`, `--output`, `--quiet`, `--monitor`, `--baseline`,
-inline `-- vericto:ignore[...]`, `--changed` and `--since` (a local git diff)
-all work as online, and the exit codes are the same.
+their default severities**. No request is made, to Vericto or anyone else, and
+the SQL never leaves the machine. `--dialect`, `--fail-on`, `--format`,
+`--baseline`, inline `-- vericto:ignore[...]`, `--changed` and `--since` all
+work as online, and the exit codes are the same.
 
-### Migrations and schema DDL
+In a **migration file** schema changes (`DROP TABLE`, `ALTER TABLE …`) are
+flagged rather than blocked, because a versioned migration legitimately makes
+them; anywhere else they are blocked. `TRUNCATE` and `DROP SCHEMA` /
+`DROP DATABASE` block everywhere, migrations included: they empty or destroy
+every table at once.
 
-A versioned migration legitimately drops and alters tables, so in a migration
-file offline mode reports schema DDL (`DROP TABLE`, `ALTER TABLE … DROP
-COLUMN`, `RENAME`, `DROP INDEX`, `DROP TRIGGER`, the Snowflake and SQLite
-schema rules) as FLAGGED, and the default `--fail-on block` passes. Anywhere
-else (`--sql`, stdin, any other file) it is checked like SQL that runs against
-the database, where it is BLOCKED (exit `1`): an agent's or a script's
-`DROP TABLE users` is not a migration. A file is a migration when:
+It is a baseline gate — "is this SQL obviously dangerous?" — not your
+workspace's policy, and not evidence that a check took place. In CI a missing
+credential stays exit `3` rather than falling back, so a pipeline whose secret
+went missing fails instead of quietly checking fewer rules.
 
-- one of its directories is `migrations`, `migration` or `migrate` (any case):
-  Rails `db/migrate`, Flyway `db/migration`, Django, Prisma, Supabase,
-  Laravel, Knex, dbmate, golang-migrate, sqlx, Diesel;
-- its name is a Flyway (`V2__add_users.sql`, `U2__…`, `B1__…`, `R__…`) or a
-  golang-migrate (`0001_init.up.sql`, `0001_init.down.sql`) file name;
-- it is under a path listed in `.vericto.toml`'s `migration_paths` (relative
-  to the repository root), for other layouts (Drizzle's `drizzle/`, sqitch's
-  `deploy/`).
-
-`TRUNCATE` and `DROP SCHEMA` / `DROP DATABASE` block everywhere, migrations
-included (engine 5.1.0): they empty or destroy every table at once, like a
-`DELETE` without `WHERE`. A migration that really means it says so with an
-inline ignore, which a reviewer sees:
-
-```sql
--- vericto:ignore[VERICTO-011] rebuilt from the source of truth in the next step, JIRA-77
-TRUNCATE lookup_countries;
-```
-
-Until 2.2.0 every offline input was capped, as online CI checks still are
-(there, your workspace's policy decides).
-
-It is a baseline gate: "is this SQL obviously dangerous?". It is not your
-workspace's policy and not evidence that a check took place. Log in for your
-workspace's rules and for the record.
-
-### Offline and online compared
-
-| | Offline (`--offline`) | Online (default) |
-|---|---|---|
-| Account, network | none; nothing leaves the machine | API key, login or OIDC; SQL goes to your workspace |
-| Rules | the 42 standard rules, at their default severities | your workspace's rules: standard rules with your overrides, plus custom rules |
-| Engine | the one in the binary (5.1.0 in 2.3.0) | the server's, always current |
-| Schema DDL (DROP TABLE, ALTER) | flagged in migration files, blocked elsewhere | your workspace's policy, with the CI cap on every input |
-| TRUNCATE, DROP SCHEMA / DATABASE | blocked | blocked once the backend runs engine 5.1.0 |
-| Sensitive columns, masking, agent allowlists, observe mode | no | yes |
-| Parse errors | allowed and reported | your workspace's parse-error policy |
-| Granularity | one result per file, with its strongest finding | one result per statement, at its line |
-| Audit trail, run reports | no record anywhere | every check recorded, with CI provenance |
-| Signed receipts (`--receipt`) | refused (exit `2`) | yes |
-| Baselines | inline suppressions work; a baseline recorded online does not match offline findings | yes |
-| Metered | no | counts against the plan's monthly CLI allowance |
-| Windows | yes (x64 and ARM64), since 1.11.0 | yes |
-
-### Which mode a run uses
-
-- `--offline` or `VERICTO_OFFLINE=1`: offline, also in CI, even if a key is set.
-- Outside CI, with no API key, no login and no OIDC token: offline on its own,
-  and it says so on stderr.
-- In CI (any of `CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `BUILDKITE`, `CIRCLECI`,
-  `JENKINS_URL`, `TF_BUILD`, `BITBUCKET_BUILD_NUMBER`, `TEAMCITY_VERSION`,
-  `CODEBUILD_BUILD_ID`), a missing credential stays exit `3`: a pipeline whose
-  secret went missing must not quietly fall back to fewer rules. Pass
-  `--offline` there to choose it.
-- Otherwise online. A present but invalid key is exit `3`, and an unreachable
-  backend is exit `4` (or `--allow-degraded`): neither ever switches to offline.
-- `.vericto.toml` cannot choose it: a committed `offline` key is rejected
-  (exit `2`), like `api_key` and `allow_degraded`.
-
-`--receipt`, `--oidc`, `--allow-degraded` and `--allow-unsanitized` need a
-workspace, so offline mode refuses them (exit `2`) rather than ignoring them.
-
-Every offline result says where it came from: `mode: offline` with the engine
-version in the text summary and the CI failure header, `"mode": "offline"` and
-`"engine_version"` in `--format json`, a `properties` bag (mode, engine and
-ruleset version) in SARIF, a note on each finding in the GitLab reports, and
-`Vericto (offline)` as the title of GitHub annotations. The ruleset version is
-`standard@engine-<version>`. Online JSON and SARIF carry `"mode": "online"`.
-
-A file with several statements reports the finding with the strongest action:
-in a migration with `DROP TABLE a; UPDATE accounts SET balance = 0;` the DROP
-is flagged, but the WHERE-less UPDATE blocks, so the file is BLOCKED and the
-run fails.
-
-### Connect tip (and how to turn it off)
-
-After an interactive offline check that produces a result, the CLI prints
-one line on stderr, once per user on the machine:
-
-```text
-Tip: connect a free Vericto workspace to keep a history of checks and share rules with your team: https://app.vericto.com/register?utm_source=cli&utm_medium=nudge&utm_campaign=first-check&v=<cli version>
-```
-
-It is not telemetry: the CLI makes no request for it and sends nothing.
-The link only carries the CLI version and campaign parameters, which the
-site sees if you open it. The CLI remembers it showed the tip with a small
-marker file next to the config file,
-`$XDG_CONFIG_HOME/vericto/connect-nudge-shown` (default
-`~/.config/vericto/connect-nudge-shown`; on Windows
-`%APPDATA%\vericto\connect-nudge-shown`). Delete that file and the tip can
-show once more. If the file cannot be written, the tip is skipped silently.
-Stdout and the exit code are the same with or without it.
-
-It never shows when:
-
-- `VERICTO_NO_NUDGE=1` or `DO_NOT_TRACK=1` is set;
-- the run is in CI (any of the CI variables listed above, or `TRAVIS`,
-  `APPVEYOR`, `DRONE`, `SEMAPHORE`, `BITRISE_IO`, `CIRRUS_CI`,
-  `HARNESS_BUILD_ID`);
-- stderr is not a terminal;
-- `--format` is not `text`, or `--quiet` is passed;
-- a credential is present: an API key (`--api-key`, `VERICTO_API_KEY` or
-  `vericto login`), OIDC, or a workspace id;
-- the command is anything other than `vericto check`, `vericto serve --stdio`
-  (the SDKs' offline mode) included.
+What counts as a migration file, the offline/online comparison table, how a run
+decides which mode it is in, how every result records that it came from
+offline, and the one-time connect tip (with the ways to turn it off) are in
+**[docs/offline.md](docs/offline.md)**.
 
 ## Local evaluation server (`vericto serve --stdio`)
 
