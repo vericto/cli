@@ -9,7 +9,7 @@ opens a network connection, needs no account, and reads no config file.
 The SDKs are Apache-2.0 and the CLI and engine are AGPL-3.0-only. The SDKs
 talk to a separate process and do not link the engine.
 
-Available since CLI 2.1.0 (unreleased), in every build that has the `offline`
+Available since CLI 2.1.0, in every build that has the `offline`
 feature, which includes every release build. A build without it prints an
 error and exits `2`.
 

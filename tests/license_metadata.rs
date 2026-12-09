@@ -79,9 +79,14 @@ fn the_release_version_is_pinned_consistently() {
         ".pre-commit-hooks.yaml must pin the release in both hooks"
     );
 
+    // The pre-commit snippet a reader copies stays in the README; the manual
+    // Windows download moved to docs/install.md with the rest of the install
+    // reference. Both pin the release, so both must follow the manifest.
     let readme = root("README.md");
-    assert!(readme.contains(&format!("$v = \"{version}\"")));
     assert!(readme.contains(&format!("rev: v{version} ")));
+    let install = root("docs/install.md");
+    assert!(install.contains(&format!("$v = \"{version}\"")));
+    assert!(install.contains(&format!("gh release download v{version} ")));
 }
 
 #[test]
