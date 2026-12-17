@@ -912,14 +912,18 @@ that hook, or a cargo-dist release that adds a post-build hook.
   sketched as `cosign` (keyless, transparency-logged, no private key to manage),
   wired in natively by `cargo-dist` 0.32 so it stays config, not a hand-rolled
   script. Verification: `gh attestation verify <artifact> --repo
-  vericto/vericto-cli`. **✅ On from v1.5.1.** It was off until then: GitHub
-  artifact attestations are not available for user-owned *private* repos (the
-  first `v0.1.0` release surfaced this — the Attest step failed with "Feature not
-  available for user-owned private repositories"), and the repo has since moved,
-  public, to the `vericto` org. The Docker image gets the same build provenance in
-  `docker.yml`, pushed to GHCR next to the image (`gh attestation verify
-  oci://ghcr.io/vericto/vericto-cli:<tag> --repo vericto/vericto-cli`). **SHA-256
-  checksums** (`sha256.sum` + per-artifact `.sha256`) still ship alongside.
+  vericto/cli`. (A Sigstore certificate names the repository the artifact was
+  built from, so releases made before the repository was renamed to
+  `vericto/cli` do not answer to that `--repo`; `docs/install.md` gives the
+  offline command that verifies those.) **✅ On from v1.5.1.** It was off until
+  then: GitHub artifact attestations are not available for user-owned *private*
+  repos (the first `v0.1.0` release surfaced this — the Attest step failed with
+  "Feature not available for user-owned private repositories"), and the repo has
+  since moved, public, to the `vericto` org. The Docker image gets the same
+  build provenance in `docker.yml`, pushed to GHCR next to the image
+  (`gh attestation verify oci://ghcr.io/vericto/cli:<tag> --repo vericto/cli`).
+  **SHA-256 checksums** (`sha256.sum` + per-artifact `.sha256`) still ship
+  alongside.
 - **Versioning:** independent SemVer for the CLI. Every channel's package version
   tracks the CLI's git tag exactly.
 - **Backend compatibility check (✅ — implemented).** The CLI fails clearly on
