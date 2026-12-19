@@ -81,9 +81,47 @@ jobs:
       # --provenance publishes a Sigstore-signed statement that this package was
       # built by this workflow from this commit (shown on npmjs.com). Trusted
       # Publishing adds it by default; the flag keeps it explicit.
+      #
+      # --tag is derived, never left to default: `npm publish` with no --tag
+      # moves `latest` to whatever it just published, without comparing it to
+      # what is there, so a backport on an older line would silently become the
+      # version `npm install` and `npx` resolve to. npm-installer/dist-tag.js
+      # returns `latest` only for a version newer than the registry's current
+      # one, `release-<X>.<Y>` for a backport and the prerelease identifier for a
+      # prerelease.
       - name: Publish to npm
         run: |
+          set -euo pipefail
           for release in $(echo "$PLAN" | jq --compact-output '.releases[] | select([.artifacts[] | endswith("-npm-package.tar.gz")] | any)'); do
             pkg=$(echo "$release" | jq '.artifacts[] | select(endswith("-npm-package.tar.gz"))' --raw-output)
-            npm publish --access public --provenance "./dist-artifacts/${pkg}"
+            path="./dist-artifacts/${pkg}"
+
+            # Name and version from the tarball being published, not from the
+            # plan: the tag must describe what actually goes to the registry.
+            manifest=$(tar -xzOf "$path" package/package.json)
+            name=$(echo "$manifest" | jq -r .name)
+            version=$(echo "$manifest" | jq -r .version)
+            planned=$(echo "$release" | jq -r .app_version)
+            [ "$version" = "$planned" ] \
+              || { echo "::error::${pkg} is version ${version}, the release plan says ${planned}"; exit 1; }
+
+            # The registry's current `latest`. A package that has never been
+            # published (E404) has none; any other lookup failure stops the
+            # publish, because an empty answer would read as "nothing published
+            # yet" and take `latest`.
+            latest=""
+            if out=$(npm view "$name" dist-tags.latest 2>view-err.txt); then
+              latest=$(printf '%s' "$out" | tr -d '[:space:]')
+            elif grep -q 'E404' view-err.txt; then
+              echo "::notice::${name} is not published yet"
+            else
+              echo "::error::could not read the current dist-tags of ${name}"
+              cat view-err.txt
+              exit 1
+            fi
+
+            tag=$(node npm-installer/dist-tag.js "$version" "$latest")
+            echo "- \`${name}@${version}\` published under \`${tag}\` (latest was \`${latest:-none}\`)" \
+              >> "$GITHUB_STEP_SUMMARY"
+            npm publish --access public --provenance --tag "$tag" "$path"
           done
