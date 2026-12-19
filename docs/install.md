@@ -23,6 +23,20 @@ channels, and how to check that what you downloaded is what was built.
 >
 > **npm:** the release pipeline builds **and publishes** `@vericto/vericto-cli`
 > to the registry on every version tag, for every platform, Windows included.
+> `latest` always points at the newest release: a fix released on an older line
+> is published under a `release-<major>.<minor>` dist-tag instead
+> (`npm install @vericto/vericto-cli@release-1.13`), so it never becomes what a
+> plain `npm install` or `npx` resolves to. Prereleases go under their own
+> identifier (`@rc`, `@beta`).
+>
+> **Docker:** the image is **`ghcr.io/vericto/cli`**. It was
+> `ghcr.io/vericto/vericto-cli` until the repository was renamed, and **GHCR does
+> not redirect a renamed package**: that old name is a separate package which
+> went on serving 2.4.0 as `latest` to anyone who had it pinned. It is now
+> mirrored on every release so a pull there is not stale, but it is deprecated
+> and stops being updated after 2027-06-30. **Change any
+> `ghcr.io/vericto/vericto-cli` reference to `ghcr.io/vericto/cli`**; the digests
+> are identical, so nothing else about the image changes.
 
 > Building from source needs a C compiler and libclang (the embedded engine's
 > `pg_query` compiles PostgreSQL's parser and runs bindgen): Xcode Command Line
@@ -136,9 +150,10 @@ gh attestation verify "oci://ghcr.io/vericto/vericto-cli@$digest" \
 ```
 
 For a release archive, pass its file path in place of the `oci://` reference and its
-own SHA-256 as `$digest`. Images for 2.4.0 and earlier stay at
-`ghcr.io/vericto/vericto-cli`; this release and later are at `ghcr.io/vericto/cli`,
-with the same digests.
+own SHA-256 as `$digest`. Images for 2.4.0 and earlier were pushed to
+`ghcr.io/vericto/vericto-cli`; this release and later go to `ghcr.io/vericto/cli`,
+with the same digests, and are mirrored back to the old name (see the Docker
+channel note above).
 
 Homebrew checks the SHA-256 pinned in the formula before it installs
 anything. To check the attestation of the archive it downloaded:

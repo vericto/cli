@@ -1,0 +1,12 @@
+{
+  "name": "vericto-release-verification",
+  "private": true,
+  "description": "Checks that every advertised channel actually serves a release (see verify-channels.js)",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

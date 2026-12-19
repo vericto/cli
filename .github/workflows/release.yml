@@ -371,3 +371,14 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+  custom-verify-channels:
+    needs:
+      - plan
+      - announce
+    uses: ./.github/workflows/verify-channels.yml
+    with:
+      plan: ${{ needs.plan.outputs.val }}
+    secrets: inherit
+    permissions:
+      "contents": "read"

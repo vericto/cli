@@ -40,6 +40,9 @@ curl -fsSL https://github.com/vericto/cli/releases/latest/download/vericto-cli-i
 
 # Docker (CI runners that prefer an image step). The image sets CI=true, so a
 # missing key is exit 3 there, never an automatic offline run.
+# The image is ghcr.io/vericto/cli. If you still pull ghcr.io/vericto/vericto-cli,
+# change it: GHCR does not redirect a renamed package, and that name is
+# deprecated (docs/install.md, "Channel notes").
 docker run --rm -e VERICTO_API_KEY ghcr.io/vericto/cli:latest check migrations/*.sql
 
 # Or download a prebuilt binary directly:
