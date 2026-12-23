@@ -6,11 +6,47 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-**A pull request can no longer sit forever on a CLA check that never reported,
-and the README stops being the only place to read.** No change to the binary:
-CI, docs and the changelog only.
+**A release is no longer finished when the publish jobs are green — it is
+finished when every channel actually serves it.** No change to the binary: CI,
+docs and the changelog only.
 
 ### CI
+- **`npm publish` ran without `--tag`, so any backport would have taken
+  `latest`.** npm moves `latest` to whatever was published last, with no
+  comparison against what is already there: a fix released on an older line
+  (1.13.4 while 2.4.2 is current) would silently have become the version
+  `npm install @vericto/vericto-cli` and `npx` resolve to, downgrading every new
+  user. The tag is now derived from the version being published against the
+  registry's current `latest` (`npm-installer/dist-tag.js`): `latest` only for a
+  genuinely newer release, `release-<major>.<minor>` for a backport, and the
+  prerelease identifier for a prerelease. A lookup that does not answer stops the
+  publish rather than defaulting to `latest`.
+- **Nothing noticed when a channel stopped publishing.** Each publish job
+  reported only itself, and a job that skipped itself left a `::notice` on a
+  green run. `release/verify-channels.js` now asks every advertised channel what
+  it actually serves — the npm dist-tags, the GHCR tag and its digest, the
+  Homebrew tap, the Scoop bucket, winget, the GitHub release assets and the
+  download URLs the install scripts use — and names the ones that lag. It runs
+  from `release.yml` once a release is announced (retrying while the CDNs catch
+  up), daily so a channel cannot drift between releases, and on demand for any
+  version. Channels we control fail the run; winget, which merges on a
+  `microsoft/winget-pkgs` moderator's schedule, is reported and never fails it.
+- **The pre-rename container package served a months-old `latest`.** GHCR does
+  not redirect a renamed package, so `ghcr.io/vericto/vericto-cli` kept offering
+  2.4.0 as the current release. Each release is now also copied there by digest,
+  so a pull that still names it is not stale, and that name is deprecated: the
+  mirror stops after 2027-06-30 and the daily verification reports what it serves
+  until then. Nothing was deleted and no existing `docker pull` changed
+  behaviour.
+- **1.9.0 never reached npm.** It was built, tagged, released and published to
+  Homebrew on 2026-10-18, but its npm publish job ran on Node 20 with an npm too
+  old for Trusted Publishing (which needs npm 11.5.1 / Node 22.14.0) and failed;
+  nothing reported it, so the registry still goes from 1.8.2 to 1.10.0. Releases
+  from 1.10.0 on were unaffected — the job pins Node 24 and checks the npm
+  version. Only a hand-written `@1.9.0` or `~1.9.0` is affected; `^1.9.0`
+  resolves to 1.13.3 and no lockfile can reference it. The new verification
+  reports this gap on every run.
+
 - **`recheck` could not clear a CLA check that never started.** On 2026-12-04
   GitHub began blocking `pull_request_target` by default in public repositories.
   The CLA run ended in `startup_failure` — no jobs, no logs, no reason exposed
@@ -41,6 +77,13 @@ CI, docs and the changelog only.
   it shipped. The offline/online table credited the embedded engine to 2.3.0
   rather than the current release. Every relative link and `#anchor` in
   `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/*.md` now resolves.
+- **The container image's rename was a sentence in the attestation section.**
+  Anyone still pulling `ghcr.io/vericto/vericto-cli` had nothing telling them to
+  change it. `docs/install.md` now has a Docker channel note saying what the
+  image is called, that GHCR does not redirect a renamed package, and when the
+  old name stops being updated; the README's `docker run` line points at it. The
+  npm note states the dist-tag convention, so `@release-1.13` is documented
+  before a backport needs it.
 
 ### Tests
 

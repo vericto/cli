@@ -100,12 +100,13 @@ jobs:
       - name: Thin client (no engine)
         run: cargo test --locked --no-default-features
 
-  # The installers' own tests, node:test with no dependencies to install: the
-  # npm installer's integrity checks (npm-installer/) and the Windows packaging
-  # (windows/: the PowerShell installer, Scoop and winget manifests). On
+  # The release tooling's own tests, node:test with no dependencies to install:
+  # the npm installer's integrity checks and dist-tag derivation
+  # (npm-installer/), the Windows packaging (windows/: the PowerShell installer,
+  # Scoop and winget manifests) and the channel verification (release/). On
   # Windows they also install a .zip through the npm package and run it, and
   # run the rendered PowerShell installer against a good and a tampered
-  # archive.
+  # archive. The job keeps its name: it is a required check.
   installers:
     name: Installer tests (${{ matrix.os }})
     strategy:
@@ -130,6 +131,11 @@ jobs:
         working-directory: npm-installer
       - run: npm test
         working-directory: windows
+      # The release-time channel verification (release/verify-channels.js). It
+      # makes no network calls under test: every channel is driven through one
+      # injected HTTP primitive.
+      - run: npm test
+        working-directory: release
 
   # Dependency checks against the committed Cargo.lock: RustSec advisories
   # (vulnerable, unsound, unmaintained or yanked crates), licenses, bans and

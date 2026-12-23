@@ -1,0 +1,118 @@
+# Fails when a channel the CLI is advertised on does not serve the release.
+#
+# Why this exists: releasing fans out to npm, GHCR, the Homebrew tap, the Scoop
+# bucket, winget, the GitHub release and the install scripts' download URLs
+# (DESIGN.md §9), and until this ran nothing closed the loop. Each publish job
+# reports only its own success, and a job that skips itself leaves a `::notice`
+# on a green run, which nobody reads. Two channels had already stopped
+# publishing before anyone noticed:
+#
+#   * 1.9.0 built, tagged, released and reached Homebrew, but its npm publish
+#     failed on a too-old npm; the registry still jumps from 1.8.2 to 1.10.0.
+#   * the image moved to ghcr.io/vericto/cli when the repository was renamed and
+#     GHCR does not redirect a renamed package, so the old name went on serving
+#     2.4.0 as `latest`.
+#
+# Both were found by hand, months later. release/verify-channels.js asks each
+# channel what it actually serves and names the ones that lag. Channels we
+# control fail this workflow; winget, which merges on a microsoft/winget-pkgs
+# moderator's schedule, is reported and never failed.
+#
+# Runs three ways: from release.yml once a release is announced
+# (`post-announce-jobs` in dist-workspace.toml), daily so a channel cannot drift
+# between releases, and on demand for any version.
+name: Verify channels
+
+on:
+  # Called by release.yml after the release is announced, with the release plan.
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to verify (default: the latest published release)'
+        required: false
+        type: string
+  schedule:
+    - cron: "41 7 * * *"
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify channels
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Everything checked is public; the GitHub API calls use the run's own token
+    # only for its higher rate limit.
+    permissions:
+      contents: read
+    env:
+      PLAN: ${{ inputs.plan }}
+      ASKED_FOR: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+
+      # The checker is pure logic over one injected HTTP call, so its own tests
+      # run here too: a verification that is itself broken would otherwise
+      # report every channel green.
+      - name: Test the checker
+        run: npm test
+        working-directory: release
+
+      # Which version to verify: the one release.yml just announced, the one
+      # asked for by hand, or — on the daily run — the latest published release.
+      - name: Which version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -n "${PLAN:-}" ]; then
+            version=$(echo "$PLAN" | jq -r '.releases[] | select(.app_name == "vericto-cli") | .app_version')
+            # A release still propagating is expected, not a failure yet.
+            echo "attempts=6" >> "$GITHUB_OUTPUT"
+          elif [ -n "${ASKED_FOR:-}" ]; then
+            version="${ASKED_FOR#v}"
+            echo "attempts=1" >> "$GITHUB_OUTPUT"
+          else
+            version=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name' | sed 's/^v//')
+            echo "attempts=1" >> "$GITHUB_OUTPUT"
+          fi
+          [ -n "$version" ] || { echo "::error::could not work out which version to verify"; exit 1; }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Verifying v${version}"
+
+      # Right after a release the channels are not all there at once — the tap
+      # and the bucket are served from a CDN cache for a few minutes — so a
+      # release-time run retries before calling a channel broken. The daily run
+      # has nothing to wait for and makes a single pass.
+      - name: Every advertised channel serves the release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ATTEMPTS: ${{ steps.version.outputs.attempts }}
+        run: |
+          set -uo pipefail
+          status=0
+          node release/verify-channels.js "$VERSION" --attempts "$ATTEMPTS" --wait 60 \
+            | tee channels.txt || status=$?
+          # The run page should say which channels were checked, not just whether
+          # the step was green — written before the step exits, so it is there on
+          # a failure too.
+          {
+            echo "### Channel verification for v${VERSION}"
+            echo '```'
+            grep -E '^ *\[' channels.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

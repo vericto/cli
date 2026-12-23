@@ -42,6 +42,14 @@ npm-scope = "@vericto"
 # while their token is not set: the bucket repo and the first winget
 # submission are owner steps (DESIGN.md §9, "Windows channels").
 publish-jobs = ["./npm-publish", "./homebrew-publish", "./scoop-publish", "./winget-publish"]
+# Runs last, once the release is announced and every publish job has finished:
+# asks each channel what it actually serves and fails the release when one we
+# control does not serve the version just released
+# (.github/workflows/verify-channels.yml). Until this existed a publish job that
+# skipped itself left only a `::notice` on a green run, which is how npm missed
+# 1.9.0 and the pre-rename GHCR package froze without anyone noticing. The same
+# workflow runs daily, so a channel cannot drift between releases either.
+post-announce-jobs = ["./verify-channels"]
 # Runs once the binaries are built, next to cargo-dist's own global artifacts
 # (installers, checksums): renders the PowerShell installer with every Windows
 # archive's SHA-256 pinned, and installs the release with it on Windows before
@@ -119,6 +127,9 @@ clang = { version = "*", targets = ["x86_64-unknown-linux-musl", "aarch64-unknow
 "scoop-publish" = { contents = "read" }
 "winget-publish" = { contents = "read" }
 "powershell-installer" = { contents = "read" }
+# The channel verification reads public registries and the GitHub API; it needs
+# the token only for the higher authenticated rate limit.
+"verify-channels" = { contents = "read" }
 
 # Every action in the generated release.yml is pinned to a full commit SHA, not
 # a movable tag: dist writes these into the workflow on `dist generate`. Bump
