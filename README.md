@@ -85,6 +85,8 @@ vericto rules simulate <F> Run a candidate rule change against recorded producti
 vericto rules test [paths] Run the fixtures of business policy documents (.vericto/policies).
 vericto policies apply     Create or update the workspace's policies from .vericto/policies.
 vericto keys list          List the workspace's API keys (read-only; manage them in the dashboard).
+vericto approvals status   Where one statement approval stands (by its id).
+vericto approvals wait     Block until a person decides, the request expires, or --max-wait runs out.
 vericto docs [topic]       List documentation links by topic, or open one in your browser.
 vericto feedback [msg]     Send feedback (bug/idea/other) to the Vericto team.
 vericto login              Log in via your browser (default), or --api-key/--oidc for CI.
@@ -266,6 +268,46 @@ Read-only by design and returns metadata only — never a key secret or hash.
 Creating, revoking, or rotating keys stays in the dashboard: an API key must not
 be able to manage other keys (that would be privilege escalation). Uses the same
 `ci_dryrun:execute`-scoped key as `check`, and spends no check allowance.
+
+## Statement approvals (`vericto approvals`)
+
+When a statement is blocked and somebody in the workspace was asked to approve
+that exact statement, the block reports an **approval id**. These two commands
+answer what happened to it, without re-sending the SQL:
+
+```bash
+vericto approvals status <APPROVAL_ID>          # once: pending / approved / denied / expired
+vericto approvals status <APPROVAL_ID> --json   # machine-readable, for scripting
+vericto approvals wait   <APPROVAL_ID>          # block until somebody decides
+vericto approvals wait   <APPROVAL_ID> --max-wait 600 --poll-interval 10
+```
+
+**Exit `0` means the statement may run now, and nothing weaker.** Pending,
+denied, expired, and approved-but-not-spendable all exit `1`, so this composes
+safely:
+
+```bash
+vericto approvals status "$id" && psql -f statement.sql
+```
+
+That is `runnable` on the wire, and it is the only field that answers the
+question: *approved* is not enough, because the workspace may be in observe mode
+and the grant may already be spent. A denied or expired request exits `1` too —
+the point is that no approval is in hand, not which way it failed; `--json` keeps
+the distinction for a script that needs it.
+
+`wait` polls, because there is no push channel. It stops on the first decision,
+never sleeps past `--max-wait` (a 2-second wait with a 30-second poll interval
+takes 2 seconds), and says plainly that a timeout is **not** a decision: the
+request can still be answered afterwards. `--max-wait` is the decision deadline;
+`--timeout` stays what it is everywhere else, the per-request HTTP timeout.
+
+Whatever the answer, **do not rephrase the statement**: a rephrased statement is
+a different statement, and no approval covers it. Retry the original unchanged.
+
+Read-only, and spends no check allowance. There is no `list` — the API answers
+about one request at a time, by the id a block reported; browsing the
+workspace's requests is the dashboard's Approvals inbox.
 
 ## Documentation links (`vericto docs`)
 

@@ -788,6 +788,57 @@ pub fn render_keys(keys: &[ApiKeyInfo]) {
     );
 }
 
+/// Renders one approval request's status for a human.
+///
+/// The last line is the one a reader acts on, so it says what the status means
+/// for the statement rather than repeating the status word: a pending request is
+/// not a refusal to retry forever, and an approved one is not permission on its
+/// own — only `runnable` is.
+pub fn render_approval_status(s: &crate::api::ApprovalStatusResponse) {
+    let mut out = anstream::stdout();
+    let dim = Style::new().dimmed();
+    let status = s.status.to_lowercase();
+
+    let painted = match status.as_str() {
+        "approved" => Style::new().fg_color(Some(AnsiColor::Green.into())).bold(),
+        "denied" | "expired" => Style::new().fg_color(Some(AnsiColor::Red.into())).bold(),
+        _ => Style::new().fg_color(Some(AnsiColor::Yellow.into())).bold(),
+    };
+    let _ = writeln!(out, "{painted}{}{painted:#}  {}", status, s.approval_id);
+
+    if let Some(tier) = s.tier.as_deref() {
+        let _ = writeln!(out, "  tier: {tier}");
+    }
+    if let Some(rows) = s.approved_rows {
+        // The bound is what makes the row count mean something; without it the
+        // number would read as a promise the approver never made.
+        let bound = match s.approved_bound.as_deref() {
+            Some("exact") => "exactly",
+            Some("at_most") => "at most",
+            _ => "approved for",
+        };
+        let _ = writeln!(out, "  rows: {bound} {rows}");
+    }
+    if let Some(at) = s.expires_at.as_deref() {
+        let _ = writeln!(out, "  request expires: {at}");
+    }
+    if let Some(at) = s.grant_expires_at.as_deref() {
+        let _ = writeln!(out, "  grant expires: {at}");
+    }
+    let _ = writeln!(out, "  attempts left: {}", s.attempts_left);
+
+    let verdict = if s.runnable {
+        "The statement may run now. Retry it unchanged — a rephrased statement is a different statement and this approval does not cover it."
+    } else if status == "approved" {
+        "Approved, but not runnable: the workspace is in observe mode or the grant is already spent. The statement stays blocked."
+    } else if status == "pending" {
+        "Nobody has answered yet. Wait for the decision — `vericto approvals wait` blocks until there is one — and do not rephrase the statement."
+    } else {
+        "No approval is in hand. The statement stays blocked."
+    };
+    let _ = writeln!(out, "{dim}{verdict}{dim:#}");
+}
+
 /// One topic row for `render_docs`. Decouples output.rs from the `DocTopic`
 /// catalogue in main.rs — the URL base is shown once in the header, so a row
 /// only needs the slug, its blurb, and the category it belongs to.

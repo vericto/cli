@@ -715,6 +715,18 @@ unreachable from the first request, with a required reason and a local
 degraded-run record (`.vericto/degraded-runs.jsonl`); a stderr warning still
 prints so the exit code alone doesn't hide it from a human watching the log.)
 
+`approvals status` and `approvals wait` reuse `0`/`1` with the same shape as a
+check, not a new code: `0` means the statement **may run now** (`runnable` on the
+wire — approved alone is not enough, because the workspace may be in observe mode
+and the grant may already be spent), and `1` means no approval is in hand, which
+covers pending, denied, expired and approved-but-spent alike. Which of those it
+was stays in the output and in `--json`; the exit code only answers whether the
+statement may run, so `vericto approvals status "$id" && psql -f statement.sql`
+is safe to write. A `404` on the id is `2`, not `4`: the id names no request this
+key can see, which is a usage error rather than a backend one. A wait that hits
+`--max-wait` is `1` and says so — a timeout is not a decision, and the request
+may still be answered after it.
+
 A bare `vericto`, with no arguments at all, is not a usage error: it prints
 the version, the one-line description and a pointer to `vericto --help` on
 stdout and exits `0`, because installers run the bare binary to check that it

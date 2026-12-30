@@ -6,9 +6,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-**A release is no longer finished when the publish jobs are green — it is
-finished when every channel actually serves it.** No change to the binary: CI,
-docs and the changelog only.
+**`vericto approvals`, and a release is no longer finished when the publish jobs
+are green — it is finished when every channel actually serves it.**
+
+### Added
+
+- **`vericto approvals status <ID>` and `vericto approvals wait <ID>`**: where a
+  statement approval stands, and blocking until a person decides. When a
+  statement is blocked and somebody was asked to approve that exact statement,
+  the block reports an approval id; these answer what happened to it without
+  re-sending the SQL. Read-only (`GET /api/v1/approvals/{id}/status`), and they
+  spend no check allowance.
+- **Exit `0` means the statement may run now, and nothing weaker.** That is
+  `runnable` on the wire, the only field that answers the question: *approved* is
+  not enough, because the workspace may be in observe mode and the grant may
+  already be spent. Pending, denied, expired and approved-but-spent all exit `1`,
+  so `vericto approvals status "$id" && psql -f statement.sql` is safe to write;
+  which of them it was stays in the output and in `--json`. A `404` on the id is
+  `2`, a usage error — the id names no request this key can see — rather than the
+  `4` a backend failure gets.
+- **`wait` polls, because there is no push channel.** It stops on the first
+  decision, never sleeps past `--max-wait` (a 2-second wait with a 30-second
+  poll interval takes 2 seconds), and says that a timeout is **not** a decision:
+  the request may still be answered afterwards. `--max-wait` is the decision
+  deadline, kept apart from `--timeout`, which stays the per-request HTTP timeout
+  it is in every other command.
+- Every path repeats the one instruction that matters: **do not rephrase the
+  statement.** A rephrased statement is a different statement and no approval
+  covers it. There is no `approvals list` — the API answers about one request at
+  a time, by the id a block reported, and browsing them is the dashboard's
+  Approvals inbox, as with `keys`.
 
 ### CI
 - **`npm publish` ran without `--tag`, so any backport would have taken
@@ -87,6 +114,12 @@ docs and the changelog only.
 
 ### Tests
 
+- Nine end-to-end cases for `approvals` against a mock registry of the status
+  route, covering the part that is easy to get wrong: that exit `0` tracks
+  `runnable` and not the word *approved*, that an unknown id is a usage error
+  rather than a backend one, that an id which is not a UUID never reaches the
+  network, that `wait` returns on the first decision, and that a `--max-wait`
+  that expires reports a timeout instead of a verdict.
 - `the_release_version_is_pinned_consistently` asserted that the manual Windows
   download snippet lived in `README.md`. That snippet moved to
   `docs/install.md`, so the check follows it there and also pins the
