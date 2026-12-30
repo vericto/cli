@@ -5092,3 +5092,239 @@ async fn online_inline_ignore_in_sql_needs_the_flag() {
         stderr_of(&out)
     );
 }
+
+// --- vericto approvals -------------------------------------------------------
+
+const APPROVAL_ID: &str = "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+/// `GET /approvals/{id}/status` body. `runnable` is sent explicitly, because the
+/// CLI's exit code is that field and nothing else.
+fn approval_body(status: &str, runnable: bool) -> serde_json::Value {
+    serde_json::json!({
+        "approval_id": APPROVAL_ID,
+        "status": status,
+        "tier": "write",
+        "approved_rows": if runnable { Some(3) } else { None },
+        "approved_bound": if runnable { Some("at_most") } else { None },
+        "expires_at": "2026-12-30T00:30:00Z",
+        "grant_expires_at": if runnable { Some("2026-12-30T00:45:00Z") } else { None },
+        "runnable": runnable,
+        "attempts_left": 3
+    })
+}
+
+fn mount_status(server: &MockServer, body: serde_json::Value) -> Mock {
+    let _ = server;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/v1/approvals/{APPROVAL_ID}/status")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+}
+
+#[tokio::test]
+async fn approvals_status_exits_zero_only_when_the_statement_may_run() {
+    let server = MockServer::start().await;
+    mount_status(&server, approval_body("approved", true))
+        .mount(&server)
+        .await;
+
+    let out = vericto()
+        .args(["approvals", "status", APPROVAL_ID])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(0)
+        .get_output()
+        .clone();
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(stdout.contains("approved"), "{stdout}");
+    assert!(stdout.contains("at most 3"), "{stdout}");
+    assert!(stdout.contains("may run now"), "{stdout}");
+}
+
+#[tokio::test]
+async fn an_approved_request_that_is_not_runnable_still_exits_one() {
+    let server = MockServer::start().await;
+    mount_status(&server, approval_body("approved", false))
+        .mount(&server)
+        .await;
+
+    let out = vericto()
+        .args(["approvals", "status", APPROVAL_ID])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(1)
+        .get_output()
+        .clone();
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(stdout.contains("not runnable"), "{stdout}");
+    assert!(stdout.contains("stays blocked"), "{stdout}");
+}
+
+#[tokio::test]
+async fn a_pending_request_says_to_wait_rather_than_to_rephrase() {
+    let server = MockServer::start().await;
+    mount_status(&server, approval_body("pending", false))
+        .mount(&server)
+        .await;
+
+    let out = vericto()
+        .args(["approvals", "status", APPROVAL_ID])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(1)
+        .get_output()
+        .clone();
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(stdout.contains("Nobody has answered yet"), "{stdout}");
+    assert!(stdout.contains("do not rephrase"), "{stdout}");
+}
+
+#[tokio::test]
+async fn an_unknown_approval_id_is_a_usage_error_not_a_backend_one() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/v1/approvals/{APPROVAL_ID}/status")))
+        .respond_with(
+            ResponseTemplate::new(404)
+                .set_body_json(serde_json::json!({"message": "Approval request not found"})),
+        )
+        .mount(&server)
+        .await;
+
+    let out = vericto()
+        .args(["approvals", "status", APPROVAL_ID])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(2)
+        .get_output()
+        .clone();
+    assert!(
+        stderr_of(&out).contains("no approval request with that id in this workspace"),
+        "{}",
+        stderr_of(&out)
+    );
+}
+
+#[tokio::test]
+async fn an_id_that_is_not_a_uuid_never_reaches_the_network() {
+    // No mock is mounted and no API URL is reachable: if the CLI sent a request
+    // at all, this would fail as a transport error (exit 4) instead of a usage one.
+    let out = vericto()
+        .args(["approvals", "status", "not-an-id"])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", "http://127.0.0.1:1")
+        .assert()
+        .code(2)
+        .get_output()
+        .clone();
+    assert!(
+        stderr_of(&out).contains("not an approval id"),
+        "{}",
+        stderr_of(&out)
+    );
+}
+
+#[tokio::test]
+async fn approvals_wait_returns_as_soon_as_a_person_decides() {
+    let server = MockServer::start().await;
+    // First poll: still pending. Second: decided. The run must end on the second.
+    mount_status(&server, approval_body("pending", false))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    mount_status(&server, approval_body("denied", false))
+        .mount(&server)
+        .await;
+
+    let out = vericto()
+        .args([
+            "approvals",
+            "wait",
+            APPROVAL_ID,
+            "--poll-interval",
+            "1",
+            "--max-wait",
+            "30",
+        ])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(1)
+        .get_output()
+        .clone();
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(stdout.contains("denied"), "{stdout}");
+    assert!(stdout.contains("No approval is in hand"), "{stdout}");
+}
+
+#[tokio::test]
+async fn a_wait_that_times_out_says_it_is_not_a_decision() {
+    let server = MockServer::start().await;
+    mount_status(&server, approval_body("pending", false))
+        .mount(&server)
+        .await;
+
+    // --timeout 0 still asks once: the caller wanted the current answer.
+    let out = vericto()
+        .args(["approvals", "wait", APPROVAL_ID, "--max-wait", "0"])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(1)
+        .get_output()
+        .clone();
+    assert!(
+        stderr_of(&out).contains("A timeout is not a decision"),
+        "{}",
+        stderr_of(&out)
+    );
+}
+
+#[tokio::test]
+async fn a_zero_poll_interval_is_refused_instead_of_spinning() {
+    let out = vericto()
+        .args([
+            "approvals",
+            "wait",
+            APPROVAL_ID,
+            "--poll-interval",
+            "0",
+            "--max-wait",
+            "5",
+        ])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", "http://127.0.0.1:1")
+        .assert()
+        .code(2)
+        .get_output()
+        .clone();
+    assert!(
+        stderr_of(&out).contains("--poll-interval must be at least 1 second"),
+        "{}",
+        stderr_of(&out)
+    );
+}
+
+#[tokio::test]
+async fn approvals_json_carries_the_runnable_field_verbatim() {
+    let server = MockServer::start().await;
+    mount_status(&server, approval_body("approved", true))
+        .mount(&server)
+        .await;
+
+    let out = vericto()
+        .args(["approvals", "status", APPROVAL_ID, "--json"])
+        .env("VERICTO_API_KEY", "vtro_k")
+        .env("VERICTO_API_URL", server.uri())
+        .assert()
+        .code(0)
+        .get_output()
+        .clone();
+    let parsed: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("--json must print valid JSON");
+    assert_eq!(parsed["runnable"], serde_json::json!(true));
+    assert_eq!(parsed["approval_id"], serde_json::json!(APPROVAL_ID));
+}

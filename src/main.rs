@@ -219,6 +219,9 @@ enum Command {
     Policies(PoliciesArgs),
     /// List the workspace's API keys (read-only; manage them in the dashboard).
     Keys(KeysArgs),
+    /// Where a statement approval stands (`status <ID>`), or block until a
+    /// person decides (`wait <ID>`).
+    Approvals(ApprovalsArgs),
     /// Links to the documentation, by topic (open one with `docs <TOPIC>`).
     Docs(DocsArgs),
     /// Send feedback (a bug, an idea, or a note) to the Vericto team.
@@ -633,6 +636,62 @@ struct KeysListArgs {
     auth: RulesAuthArgs,
 
     /// Emit the key list as JSON instead of a human-readable table.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Parser)]
+struct ApprovalsArgs {
+    #[command(subcommand)]
+    command: ApprovalsCommand,
+}
+
+/// There is no `list`: the API exposes one approval request at a time, by id,
+/// and the id is what a blocked statement hands the agent. Browsing the
+/// workspace's requests is the dashboard's Approvals inbox, as with `keys`.
+#[derive(Subcommand)]
+enum ApprovalsCommand {
+    /// Print where one approval request stands, once.
+    Status(ApprovalStatusArgs),
+    /// Block until a person decides, the request expires, or --timeout runs out.
+    Wait(ApprovalWaitArgs),
+}
+
+#[derive(Parser)]
+struct ApprovalStatusArgs {
+    /// The approval id the blocked statement reported.
+    #[arg(value_name = "APPROVAL_ID")]
+    approval_id: String,
+
+    #[command(flatten)]
+    auth: RulesAuthArgs,
+
+    /// Emit the API response as JSON instead of a human-readable summary.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Parser)]
+struct ApprovalWaitArgs {
+    /// The approval id the blocked statement reported.
+    #[arg(value_name = "APPROVAL_ID")]
+    approval_id: String,
+
+    #[command(flatten)]
+    auth: RulesAuthArgs,
+
+    /// Give up after this many seconds without a decision. A timeout is not a
+    /// decision: the request may still be answered after it. (Named apart from
+    /// `--timeout`, which is the per-request HTTP timeout.)
+    #[arg(long, value_name = "SECONDS", default_value_t = 300)]
+    max_wait: u64,
+
+    /// Seconds between polls. There is no push channel, so waiting is polling
+    /// by construction; the wait never sleeps past --max-wait.
+    #[arg(long, value_name = "SECONDS", default_value_t = 5)]
+    poll_interval: u64,
+
+    /// Emit the final API response as JSON instead of a human-readable summary.
     #[arg(long)]
     json: bool,
 }
@@ -1300,6 +1359,10 @@ async fn main() -> ExitCode {
         },
         Command::Keys(args) => match args.command {
             KeysCommand::List(a) => run_keys_list(a).await,
+        },
+        Command::Approvals(args) => match args.command {
+            ApprovalsCommand::Status(a) => run_approvals_status(a).await,
+            ApprovalsCommand::Wait(a) => run_approvals_wait(a).await,
         },
         Command::Docs(args) => run_docs(args),
         Command::Feedback(args) => run_feedback(args).await,
@@ -2854,6 +2917,131 @@ async fn run_keys_list(args: KeysListArgs) -> ExitCode {
 
     output::render_keys(&resp.data);
     ExitCode::from(exit::OK)
+}
+
+/// A canonical 36-character UUID, the shape `GET /approvals/{id}/status`
+/// requires. Checked before the request so a typo is a usage error here instead
+/// of a `404` from the server, which would read as "the request is gone".
+fn looks_like_uuid(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 36
+        && b.iter().enumerate().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => *c == b'-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
+/// Maps an approval lookup failure onto the CLI's exit codes. A `404` is a
+/// usage error, not a backend one: the id names no request this key can see.
+fn approval_error_code(e: &ApiError) -> u8 {
+    match e {
+        ApiError::Auth(_) => exit::AUTH,
+        ApiError::Backend { status: 404, .. } => exit::USAGE,
+        _ => exit::BACKEND,
+    }
+}
+
+/// Prints one status, as JSON or for a human, and returns the exit code.
+///
+/// Exit `0` means **the statement may run now** — nothing weaker. Pending,
+/// denied, expired, and approved-but-not-spendable all exit `1`, so
+/// `vericto approvals status "$id" && psql -f statement.sql` is safe to write.
+fn report_approval(status: &api::ApprovalStatusResponse, json: bool) -> ExitCode {
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(status).unwrap_or_default()
+        );
+    } else {
+        output::render_approval_status(status);
+    }
+    if status.runnable {
+        ExitCode::from(exit::OK)
+    } else {
+        ExitCode::from(exit::FINDING)
+    }
+}
+
+/// `vericto approvals status <ID>` — where one approval request stands, once.
+async fn run_approvals_status(args: ApprovalStatusArgs) -> ExitCode {
+    let id = args.approval_id.trim().to_string();
+    if !looks_like_uuid(&id) {
+        eprintln!("error: not an approval id: {id}");
+        eprintln!("an approval id is the UUID a blocked statement reported.");
+        return ExitCode::from(exit::USAGE);
+    }
+
+    let (api_url, api_key, transport) = match resolve_rules_auth(&args.auth).await {
+        Ok(t) => t,
+        Err(code) => return code,
+    };
+
+    match api::approval_status(&api_url, &api_key, &transport, &id).await {
+        Ok(status) => report_approval(&status, args.json),
+        Err(e) => {
+            eprintln!("error: {e}");
+            if matches!(e, ApiError::Backend { status: 404, .. }) {
+                eprintln!("no approval request with that id in this workspace.");
+            }
+            ExitCode::from(approval_error_code(&e))
+        }
+    }
+}
+
+/// `vericto approvals wait <ID>` — block until a person decides.
+///
+/// There is no push channel, so this polls. It stops on the first terminal
+/// status, and never sleeps past `--timeout`: a 2-second wait with a 30-second
+/// poll interval takes 2 seconds. A timeout is **not** a decision — the request
+/// can still be answered afterwards — so it says so and exits `1` rather than
+/// pretending the answer was no.
+async fn run_approvals_wait(args: ApprovalWaitArgs) -> ExitCode {
+    let id = args.approval_id.trim().to_string();
+    if !looks_like_uuid(&id) {
+        eprintln!("error: not an approval id: {id}");
+        eprintln!("an approval id is the UUID a blocked statement reported.");
+        return ExitCode::from(exit::USAGE);
+    }
+    if args.poll_interval == 0 {
+        eprintln!("error: --poll-interval must be at least 1 second.");
+        return ExitCode::from(exit::USAGE);
+    }
+
+    let (api_url, api_key, transport) = match resolve_rules_auth(&args.auth).await {
+        Ok(t) => t,
+        Err(code) => return code,
+    };
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(args.max_wait);
+    loop {
+        let status = match api::approval_status(&api_url, &api_key, &transport, &id).await {
+            Ok(status) => status,
+            Err(e) => {
+                eprintln!("error: {e}");
+                if matches!(e, ApiError::Backend { status: 404, .. }) {
+                    eprintln!("no approval request with that id in this workspace.");
+                }
+                return ExitCode::from(approval_error_code(&e));
+            }
+        };
+
+        // Anything but `pending` is a final answer; stop polling for it.
+        if status.status.to_lowercase() != "pending" {
+            return report_approval(&status, args.json);
+        }
+
+        // Checked after the poll, so `--timeout 0` still asks once: the caller
+        // wanted the current answer, not no answer at all.
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            eprintln!(
+                "error: no decision after {}s. A timeout is not a decision: the request may still be answered.",
+                args.max_wait
+            );
+            return report_approval(&status, args.json);
+        }
+        tokio::time::sleep(left.min(std::time::Duration::from_secs(args.poll_interval))).await;
+    }
 }
 
 /// `vericto docs` — list documentation topics and their URLs, or open one in

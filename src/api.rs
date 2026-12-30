@@ -318,6 +318,40 @@ pub struct KeysListResponse {
     pub data: Vec<ApiKeyInfo>,
 }
 
+/// Response body of `GET /api/v1/approvals/{approval_id}/status`.
+///
+/// Every field but `approval_id` and `status` is optional on the wire: a request
+/// nobody has answered yet carries no tier bound and no grant expiry. `runnable`
+/// is deliberately **not** `Option` — anything that is not a literal `true` is
+/// not permission, so an absent field has to read as `false` (§9.6).
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ApprovalStatusResponse {
+    pub approval_id: String,
+    /// `pending`, `approved`, `denied` or `expired`.
+    pub status: String,
+    #[serde(default)]
+    pub tier: Option<String>,
+    /// The row count a person approved, when they bounded it.
+    #[serde(default)]
+    pub approved_rows: Option<i64>,
+    /// How to read `approved_rows`: `exact` or `at_most`.
+    #[serde(default)]
+    pub approved_bound: Option<String>,
+    /// When the *request* stops accepting an answer.
+    #[serde(default)]
+    pub expires_at: Option<String>,
+    /// When the *grant* an answer produced stops being spendable.
+    #[serde(default)]
+    pub grant_expires_at: Option<String>,
+    /// The only field that answers "may the statement run now": approved is not
+    /// enough, because the workspace may be in observe mode and the grant may
+    /// already be spent.
+    #[serde(default)]
+    pub runnable: bool,
+    #[serde(default)]
+    pub attempts_left: i64,
+}
+
 /// Response body of `GET /api/v1/ci/rules`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct RulesListResponse {
@@ -610,6 +644,53 @@ pub async fn keys_list(
             .map_err(|e| ApiError::Backend {
                 status: status.as_u16(),
                 message: format!("invalid keys list body: {e}"),
+            });
+    }
+    let body = resp.text().await.unwrap_or_default();
+    let code = status.as_u16();
+    if code == 401 || code == 403 {
+        Err(ApiError::Auth(extract_message(&body)))
+    } else {
+        Err(ApiError::Backend {
+            status: code,
+            message: extract_message(&body),
+        })
+    }
+}
+
+/// `GET /api/v1/approvals/{approval_id}/status` — where one approval request
+/// stands. Read-only and free: it spends no check allowance.
+///
+/// A `404` means the workspace this key authenticates has no request with that
+/// id, which is also the answer for another workspace's id — the route refuses
+/// to distinguish the two. It is returned as `Backend { status: 404 }` so the
+/// caller can say "not found" instead of "backend error".
+pub async fn approval_status(
+    api_url: &str,
+    api_key: &str,
+    transport: &Transport,
+    approval_id: &str,
+) -> Result<ApprovalStatusResponse, ApiError> {
+    let client = build_client(transport)?;
+    let url = format!(
+        "{}/api/v1/approvals/{}/status",
+        base_url(api_url)?,
+        approval_id
+    );
+    let resp = client
+        .get(&url)
+        .header("X-API-Key", api_key)
+        .send()
+        .await
+        .map_err(|e| ApiError::Transport(e.to_string()))?;
+    let status = resp.status();
+    if status.is_success() {
+        return resp
+            .json::<ApprovalStatusResponse>()
+            .await
+            .map_err(|e| ApiError::Backend {
+                status: status.as_u16(),
+                message: format!("invalid approval status body: {e}"),
             });
     }
     let body = resp.text().await.unwrap_or_default();
