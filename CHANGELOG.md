@@ -6,6 +6,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-31
+
+**2.5.0 reached every channel except npm.** The release that added the
+channel verification was the one it caught: the publish job stopped before
+`npm publish`, so the registry still served 2.4.2 while Homebrew, Scoop and
+GHCR served 2.5.0. Nothing about the CLI itself changed in this release.
+
+### CI
+
+- **The test that pins the publish workflow could not read it from the publish
+  job.** `dist-tag.test.js` asserts that `npm-publish.yml` passes the derived
+  `--tag` — the guard that keeps a backport from taking `latest` — by reading
+  that file, but the job checked out only `npm-installer/`, and
+  `actions/checkout` in cone mode takes the repository root and nothing else
+  from a subdirectory. So the test passed in CI, where the checkout is
+  complete, and failed with `ENOENT` in the one job it exists to guard,
+  stopping the publish before anything was published. The checkout now also
+  takes `.github/workflows`. 2.5.0 is absent from npm because of this, and
+  `verify-channels` goes on reporting it, as it does 1.9.0.
+
 ## [2.5.0] - 2026-12-30
 
 **`vericto approvals`, and a release is no longer finished when the publish jobs
@@ -40,14 +60,6 @@ are green — it is finished when every channel actually serves it.**
   Approvals inbox, as with `keys`.
 
 ### CI
-- **The test that pins the publish workflow could not read it from the publish
-  job.** `dist-tag.test.js` asserts that `npm-publish.yml` passes the derived
-  `--tag` — the guard below — by reading that file, but the job checked out only
-  `npm-installer/`, and `actions/checkout` in cone mode includes the repository
-  root and nothing else from a subdirectory. The test passed in CI, where the
-  checkout is complete, and failed with `ENOENT` in the one job it guards,
-  stopping the publish before `npm publish` ran. The checkout now also takes
-  `.github/workflows`.
 - **`npm publish` ran without `--tag`, so any backport would have taken
   `latest`.** npm moves `latest` to whatever was published last, with no
   comparison against what is already there: a fix released on an older line
