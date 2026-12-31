@@ -40,6 +40,14 @@ are green — it is finished when every channel actually serves it.**
   Approvals inbox, as with `keys`.
 
 ### CI
+- **The test that pins the publish workflow could not read it from the publish
+  job.** `dist-tag.test.js` asserts that `npm-publish.yml` passes the derived
+  `--tag` — the guard below — by reading that file, but the job checked out only
+  `npm-installer/`, and `actions/checkout` in cone mode includes the repository
+  root and nothing else from a subdirectory. The test passed in CI, where the
+  checkout is complete, and failed with `ENOENT` in the one job it guards,
+  stopping the publish before `npm publish` ran. The checkout now also takes
+  `.github/workflows`.
 - **`npm publish` ran without `--tag`, so any backport would have taken
   `latest`.** npm moves `latest` to whatever was published last, with no
   comparison against what is already there: a fix released on an older line

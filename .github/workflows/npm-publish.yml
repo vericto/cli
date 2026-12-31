@@ -39,12 +39,20 @@ jobs:
     env:
       PLAN: ${{ inputs.plan }}
     steps:
-      # Only npm-installer/ is used from the checkout: the integrity-checking
-      # installer and the script that puts it in the package.
+      # npm-installer/ holds the integrity-checking installer and the script that
+      # puts it in the package. `.github/workflows` is here only because the
+      # installer's own test suite pins this file: dist-tag.test.js reads
+      # npm-publish.yml to assert that the publish passes the derived `--tag`,
+      # which is the guard against the bare `npm publish` that silently moves
+      # `latest`. Without it in the checkout that test fails with ENOENT and the
+      # publish never runs — 2.5.0's npm release was lost exactly that way, after
+      # passing in CI, where the checkout is complete.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: npm-installer
+          sparse-checkout: |
+            npm-installer
+            .github/workflows
       - name: Fetch npm packages and the release checksums
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
