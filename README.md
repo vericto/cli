@@ -481,7 +481,7 @@ hook repository. Add it to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/vericto/cli
-    rev: v2.4.2 # the vericto-cli release; update it (or run `pre-commit autoupdate`)
+    rev: v2.5.0 # the vericto-cli release; update it (or run `pre-commit autoupdate`)
     hooks:
       - id: vericto-check
         # args: [--dialect, mysql]   # postgres (default), mysql, oracle, mssql, snowflake, sqlite
