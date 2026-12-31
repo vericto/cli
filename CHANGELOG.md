@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-30
+
 **`vericto approvals`, and a release is no longer finished when the publish jobs
 are green — it is finished when every channel actually serves it.**
 
