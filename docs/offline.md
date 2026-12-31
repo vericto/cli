@@ -67,7 +67,7 @@ workspace's rules and for the record.
 |---|---|---|
 | Account, network | none; nothing leaves the machine | API key, login or OIDC; SQL goes to your workspace |
 | Rules | the 42 standard rules, at their default severities | your workspace's rules: standard rules with your overrides, plus custom rules |
-| Engine | the one in the binary (5.1.0 in 2.5.0) | the server's, always current |
+| Engine | the one in the binary (5.1.0 in 2.5.1) | the server's, always current |
 | Schema DDL (DROP TABLE, ALTER) | flagged in migration files, blocked elsewhere | your workspace's policy, with the CI cap on every input |
 | TRUNCATE, DROP SCHEMA / DATABASE | blocked | blocked once the backend runs engine 5.1.0 |
 | Sensitive columns, masking, agent allowlists, observe mode | no | yes |

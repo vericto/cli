@@ -87,7 +87,7 @@ A manual install, with the checksum check (use
 `vericto-cli-aarch64-pc-windows-msvc.zip` on ARM64):
 
 ```powershell
-$v = "2.5.0"; $zip = "vericto-cli-x86_64-pc-windows-msvc.zip"
+$v = "2.5.1"; $zip = "vericto-cli-x86_64-pc-windows-msvc.zip"
 $base = "https://github.com/vericto/cli/releases/download/v$v"
 Invoke-WebRequest "$base/$zip" -OutFile $zip
 Invoke-WebRequest "$base/$zip.sha256" -OutFile "$zip.sha256"
@@ -128,11 +128,11 @@ is intact; the attestation shows who built it and from what source:
 ```bash
 # Requires the GitHub CLI (gh 2.49+). Download the artifact first:
 # `gh attestation verify` checks a local file, not a URL.
-gh release download v2.5.0 --repo vericto/cli -p 'vericto-cli-x86_64-unknown-linux-musl.tar.xz'
+gh release download v2.5.1 --repo vericto/cli -p 'vericto-cli-x86_64-unknown-linux-musl.tar.xz'
 gh attestation verify vericto-cli-x86_64-unknown-linux-musl.tar.xz --repo vericto/cli
 
 # The Docker image carries the same, stored in GHCR (no download needed)
-gh attestation verify oci://ghcr.io/vericto/cli:2.5.0 --repo vericto/cli
+gh attestation verify oci://ghcr.io/vericto/cli:2.5.1 --repo vericto/cli
 ```
 
 **Up to and including 2.4.0, verify offline instead.** Those attestations were
